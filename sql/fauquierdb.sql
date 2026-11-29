@@ -366,7 +366,7 @@ CREATE TABLE `dbScoring` (
   `score` int,
   `weight` int,
   `conflictOfInterestAckknowledgement` text,
-  PRIMARY KEY (`application_id`, `catagory`,`reviewer_id`)
+  PRIMARY KEY (`application_id`, `category`,`reviewer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
