@@ -122,19 +122,27 @@ function get_scholarship($scholarship_id) {
     return $scholarship ?: null;
 }
 
-// Retrieve undecided applications and their assigned reviewers
+
 function retrieve_undecided_applicantions_names($page) {
     $con = connect();
 
-   $sql = "SELECT
-            CONCAT(dbPersons.first_name, ' ', dbPersons.last_name) AS answer1,
-            dbApplication.id,
-            reviewer_id
-        FROM dbApplication
-        INNER JOIN dbPersons
-            ON dbApplication.applicant_id = dbPersons.id
-        WHERE decisionStatus = 'undecided'
-        LIMIT 10 OFFSET ?";
+    $sql = "SELECT
+                CONCAT(dbPersons.first_name, ' ', dbPersons.last_name) AS answer1,
+                dbApplication.id,
+                GROUP_CONCAT(
+                    dbApplicationReviewers.reviewer_id
+                    SEPARATOR ', '
+                ) AS reviewer_ids
+            FROM dbApplication
+            INNER JOIN dbPersons
+                ON dbApplication.applicant_id = dbPersons.id
+            LEFT JOIN dbApplicationReviewers
+                ON dbApplication.id = dbApplicationReviewers.application_id
+            WHERE dbApplication.decisionStatus = 'undecided'
+            GROUP BY dbApplication.id,
+                     dbPersons.first_name,
+                     dbPersons.last_name
+            LIMIT 10 OFFSET ?";
 
     $stmt = mysqli_prepare($con, $sql);
 
@@ -151,22 +159,29 @@ function retrieve_undecided_applicantions_names($page) {
     return $results ?: null;
 }
 
-function get_assigned_applications($reviewer_id,$page) {
+
+function get_assigned_applications($reviewer_id, $page) {
     $con = connect();
 
-   $sql = "SELECT
-            CONCAT(dbPersons.first_name, ' ', dbPersons.last_name) AS answer1,
-            dbApplication.id,
-            reviewer_id
-        FROM dbApplication
-        INNER JOIN dbPersons
-            ON dbApplication.applicant_id = dbPersons.id
-        WHERE decisionStatus = 'undecided' AND reviewer_id=?
-        LIMIT 10 OFFSET ?";
+    $sql = "SELECT
+                CONCAT(p.first_name, ' ', p.last_name) AS answer1,
+                a.id,
+                GROUP_CONCAT(ar.reviewer_id SEPARATOR ', ') AS reviewer_ids
+            FROM dbApplication a
+            INNER JOIN dbPersons p
+                ON a.applicant_id = p.id
+            INNER JOIN dbApplicationReviewers assigned
+                ON a.id = assigned.application_id
+                AND assigned.reviewer_id = ?
+            LEFT JOIN dbApplicationReviewers ar
+                ON a.id = ar.application_id
+            WHERE a.decisionStatus = 'undecided'
+            GROUP BY a.id, p.first_name, p.last_name
+            LIMIT 10 OFFSET ?";
 
     $stmt = mysqli_prepare($con, $sql);
 
-    $lines = 10*$page;
+    $lines = 10 * $page;
 
     mysqli_stmt_bind_param($stmt, "si", $reviewer_id, $lines);
     mysqli_stmt_execute($stmt);
@@ -179,23 +194,110 @@ function get_assigned_applications($reviewer_id,$page) {
     return $results ?: null;
 }
 
-// Assign a reviewer to an application
-function update_reviewer($reviewer_id, $application_id) {
+//check reviewer assignments
+function is_assigned_reviewer($application_id, $reviewer_id) {
     $con = connect();
 
-    $sql = "UPDATE dbApplication SET reviewer_id = ? WHERE id = ?";
+    $sql = "SELECT 1
+            FROM dbApplicationReviewers
+            WHERE application_id = ?
+              AND reviewer_id = ?
+            LIMIT 1";
 
     $stmt = mysqli_prepare($con, $sql);
 
-    mysqli_stmt_bind_param($stmt, "ss", $reviewer_id, $application_id);
+    mysqli_stmt_bind_param(
+        $stmt,
+        "ss",
+        $application_id,
+        $reviewer_id
+    );
 
-    $success = mysqli_stmt_execute($stmt);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $assigned = mysqli_num_rows($result) > 0;
 
     mysqli_stmt_close($stmt);
     mysqli_close($con);
 
-    return $success;
+    return $assigned;
 }
+
+
+// Assign up to three reviewers to an application
+function update_reviewer($reviewer_id, $application_id) {
+    $con = connect();
+
+    try {
+        mysqli_begin_transaction($con);
+
+        // Lock the application to prevent simultaneous assignments
+        $sql = "SELECT id FROM dbApplication WHERE id = ? FOR UPDATE";
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $application_id);
+        mysqli_stmt_execute($stmt);
+        $application = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        mysqli_stmt_close($stmt);
+
+        if (!$application) {
+            mysqli_rollback($con);
+            return false;
+        }
+
+        // Check existing reviewer assignments
+        $sql = "SELECT reviewer_id
+                FROM dbApplicationReviewers
+                WHERE application_id = ?";
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $application_id);
+        mysqli_stmt_execute($stmt);
+        $reviewers = mysqli_fetch_all(
+            mysqli_stmt_get_result($stmt),
+            MYSQLI_ASSOC
+        );
+        mysqli_stmt_close($stmt);
+
+        foreach ($reviewers as $reviewer) {
+            if ($reviewer['reviewer_id'] === $reviewer_id) {
+                mysqli_commit($con);
+                return true;
+            }
+        }
+
+        if (count($reviewers) >= 3) {
+            mysqli_rollback($con);
+            return false;
+        }
+
+        // Add the new reviewer
+        $sql = "INSERT INTO dbApplicationReviewers
+                (application_id, reviewer_id)
+                VALUES (?, ?)";
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param(
+            $stmt, "ss", $application_id, $reviewer_id
+        );
+        $success = mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+        if ($success) {
+            mysqli_commit($con);
+        } else {
+            mysqli_rollback($con);
+        }
+
+        return $success;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        error_log("Reviewer assignment failed: " . $e->getMessage());
+        return false;
+    } finally {
+        mysqli_close($con);
+    }
+}
+
 
 // Accept or reject an application
 function update_choice($choice, $application_id) {
@@ -1375,8 +1477,8 @@ function addScoringCategory ($name, $maxScore, $weight) {
     $con = connect();
     if (getScoringCategory($name) === NULL) {
         $sql = "INSERT INTO dbScoring
-                (category, score, weight, application_id)
-                VALUES (?, ?, ?,'sampleapplicatio')";
+                (category, score, weight, application_id, reviewer_id)
+            VALUES (?, ?, ?, 'sampleapplicatio', '')";
 
         $stmt = mysqli_prepare($con, $sql);
 
@@ -1468,4 +1570,185 @@ function getScoringCategoiesAll () {
     mysqli_close($con);
 
     return $result ?: null;
+}
+
+
+// Get all reviewers assigned to an application
+function get_application_reviewers($application_id) {
+    $con = connect();
+
+    $sql = "SELECT reviewer_id
+            FROM dbApplicationReviewers
+            WHERE application_id = ?";
+
+    $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "s",
+        $application_id
+    );
+
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $reviewers = mysqli_fetch_all($result, MYSQLI_ASSOC);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $reviewers;
+}
+
+// Remove a reviewer and their contributions to an application
+function remove_application_reviewer($application_id, $reviewer_id) {
+    $con = connect();
+
+    try {
+        mysqli_begin_transaction($con);
+
+        // Delete this reviewer's scores for this application
+        $sql = "DELETE FROM dbScoring
+                WHERE application_id = ? AND reviewer_id = ?";
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "ss", $application_id, $reviewer_id);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+
+        // Remove assignment; reviewer comments are deleted by ON DELETE CASCADE
+        $sql = "DELETE FROM dbApplicationReviewers
+                WHERE application_id = ? AND reviewer_id = ?";
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "ss", $application_id, $reviewer_id);
+        mysqli_stmt_execute($stmt);
+        $removed = mysqli_stmt_affected_rows($stmt) === 1;
+        mysqli_stmt_close($stmt);
+
+        mysqli_commit($con);
+        return $removed;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        error_log("Reviewer removal failed: " . $e->getMessage());
+        return false;
+    } finally {
+        mysqli_close($con);
+    }
+}
+
+function save_reviewer_score($application_id, $reviewer_id, $category, $score, $weight) {
+    $con = connect();
+
+    $sql = "INSERT INTO dbScoring
+            (application_id, reviewer_id, category, score, weight)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                score = VALUES(score),
+                weight = VALUES(weight)";
+
+    $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "sssii",
+        $application_id,
+        $reviewer_id,
+        $category,
+        $score,
+        $weight
+    );
+
+    $success = mysqli_stmt_execute($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $success;
+}
+
+// Retrieve scores submitted by one reviewer for one application.
+function get_reviewer_scores($application_id, $reviewer_id) {
+    $con = connect();
+
+    $sql = "SELECT category, score
+            FROM dbScoring
+            WHERE application_id = ?
+              AND reviewer_id = ?";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "ss", $application_id, $reviewer_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $scores = [];
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $scores[$row['category']] = (int) $row['score'];
+    }
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $scores;
+}
+
+// Retrieve all reviewer scores for one application.
+function get_all_reviewer_scores($application_id) {
+    $con = connect();
+
+    $sql = "SELECT reviewer_id, category, score, weight
+            FROM dbScoring
+            WHERE application_id = ?
+            ORDER BY reviewer_id, category";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $application_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $scores = [];
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $scores[] = $row;
+    }
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $scores;
+}
+
+//check review completion
+function is_application_fully_reviewed($application_id) {
+    $reviewers = get_application_reviewers($application_id);
+
+    if (count($reviewers) !== 3) {
+        return false;
+    }
+
+    $categories = getScoringCategoiesAll();
+    $required_categories = [];
+
+    while ($category = mysqli_fetch_assoc($categories)) {
+        $required_categories[] = $category['category'];
+    }
+
+    if (empty($required_categories)) {
+        return false;
+    }
+
+    foreach ($reviewers as $reviewer) {
+        $scores = get_reviewer_scores(
+            $application_id,
+            $reviewer['reviewer_id']
+        );
+
+        foreach ($required_categories as $category) {
+            if (!isset($scores[$category])) {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
