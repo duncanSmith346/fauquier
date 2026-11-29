@@ -1,6 +1,10 @@
 <?php
 session_start();
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 require_once('database/dbPersons.php');
 require_once('database/dbApplication.php');
 require_once('database/dbQuestions.php');
@@ -79,6 +83,28 @@ $success = NULL;
 // Process the application when the form is submitted.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
+    // Admin removes an assigned reviewer
+if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
+
+    if (
+        !isset($_POST['csrf_token']) ||
+        !is_string($_POST['csrf_token']) ||
+        !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
+    ) {
+        http_response_code(403);
+        exit("Invalid security token.");
+    }
+        $application_id = $_POST['application_id'];
+        $reviewer_id = $_POST['remove_reviewer'];
+
+        if (!remove_application_reviewer($application_id, $reviewer_id)) {
+            $error = "Unable to remove reviewer.";
+        } else {
+            header("Location: Application.php?id=" . urlencode($application_id));
+            exit;
+        }
+    }
+
     $files = get_uploaded_files();
 
         // Save an applicant's draft without submitting it
@@ -103,12 +129,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Stop applicants from submitting twice in the same cycle.
     if ($applicant && ($_POST['action'] ?? '') === 'save') {
     // Save was already handled above.
-    } elseif ($existing_application && $existing_application['submittedAt'] !== null) {
+    } elseif ($applicant && $existing_application && $existing_application['submittedAt'] !== null) {
         $error = "You have already submitted an application for this cycle.";
 
-    } else {
+    } elseif ($applicant) {
 
-    if ($existing_application && $existing_application['submittedAt'] === null) {
+    if ($applicant && $existing_application && $existing_application['submittedAt'] === null) {
         $answers = $_POST['answers'] ?? [];
 
         if (missing_required_file($files, $saved_answers)) {
@@ -164,24 +190,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-            if ($cm) {
-                if(isset($_POST['answers']))
-                {
-                    $application_id = $_POST['application_id'];
+            
+        
+        
 
-                    foreach($_POST['answers'] as $number => $comment)
-                    {
-                        add_comment(
-                            trim($comment),
-                            $number,
-                            $application_id
+    }
+
+    }
+
+    if (
+        $cm &&
+        isset($_POST['application_id']) &&
+        is_assigned_reviewer($_POST['application_id'], $_SESSION['_id'])
+    ) {
+
+            $application_id = $_POST['application_id'];
+            $reviewer_id = $_SESSION['_id'];
+
+            
+
+            // Save this committee member's scores.
+            if (isset($_POST['scores']) && is_array($_POST['scores'])) {
+                $categories = getScoringCategoiesAll();
+                $configured = [];
+
+                while ($category = mysqli_fetch_assoc($categories)) {
+                    $configured[$category['category']] = [
+                        'maxScore' => (int) $category['score'],
+                        'weight' => (int) $category['weight']
+                    ];
+                }
+
+                foreach ($configured as $categoryName => $settings) {
+                    if (!isset($_POST['scores'][$categoryName]) ||
+                        filter_var($_POST['scores'][$categoryName], FILTER_VALIDATE_INT) === false ||
+                        (int) $_POST['scores'][$categoryName] < 1 ||
+                        (int) $_POST['scores'][$categoryName] > $settings['maxScore']) {
+
+                        $error = "Please select a valid score for every scoring category.";
+                        break;
+                    }
+                }
+                if (!isset($error)) {
+                    foreach ($_POST['scores'] as $categoryName => $submittedScore) {
+                        if (!isset($configured[$categoryName])) {
+                            continue;
+                        }
+
+                        $maxScore = $configured[$categoryName]['maxScore'];
+
+                        if (
+                            filter_var($submittedScore, FILTER_VALIDATE_INT) === false ||
+                            (int) $submittedScore < 1 ||
+                            (int) $submittedScore > $maxScore
+                        ) {
+                            continue;
+                        }
+
+                        save_reviewer_score(
+                            $application_id,
+                            $reviewer_id,
+                            $categoryName,
+                            (int) $submittedScore,
+                            $configured[$categoryName]['weight']
                         );
                     }
                 }
             }
-    }
+            if (!isset($error)) {
+                foreach (($_POST['answers'] ?? []) as $number => $comment) {
+                    save_reviewer_comment(
+                        trim($comment),
+                        (int) $number,
+                        $application_id,
+                        $reviewer_id
+                    );
+                }
+            }
 
     }
+    
+    
 } elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if($admin) {
         $success = 0;
@@ -189,13 +278,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $choice = null;
         $application_id = $_GET['id'];
         $application = retrieve_application($id);
-        if (isset($_GET['CM'])) {
+        
+        if (isset($_GET['CM']) && $_GET['CM'] !== '') {
             $reviewer_id = $_GET['CM'];
-            if ($reviewer_id === 'Unselected'){
-                $reviewer_id = NULL;
-            }
             $reviewersuccess = update_reviewer($reviewer_id, $application_id);
         }
+
         if (isset($_GET['reject'])) {
             $choice = 'reject';
         } elseif (isset($_GET['accept'])) {
@@ -233,6 +321,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="stylesheet" href="css/base.css" type="text/css" />
         <link rel="icon" type="image/x-icon" href="https://leadershipfauquier.org/wp-content/uploads/2022/09/LeadershipFauquierLogo-404x236-1.png">
+        <style>
+            .reviewer-card {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 4px 8px;
+                margin-bottom: 4px;
+                border: 1px solid #ddd;
+                border-radius: 6px;
+                background-color: #fff;
+            }
+
+            .reviewer-name {
+                font-weight: bold;
+            }
+
+            .reviewer-remove {
+                background-color: #272e77;
+                color: white;
+                border: none;
+                border-radius: 4px;
+                padding: 4px 6px;
+                font-size: 12px;
+                width: auto;
+                cursor: pointer;
+            }
+
+            .reviewer-remove:hover {
+                background-color: #8b2929;
+            }
+        </style>
+
+       
         <title>Manage Application - Leadership Fauquier</title>
     </head>
     <body>
@@ -372,6 +493,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     elseif($admin):
                         $id = $_GET['id'];
                         $result = retrieve_application($id);
+                        $all_scores = get_all_reviewer_scores($id);
+
+                        $scores_by_reviewer = [];
+
+                        foreach ($all_scores as $score) {
+                            $scores_by_reviewer[$score['reviewer_id']][] = $score;
+                        }
+
+                        $reviewer_totals = [];
+
+                        $category_max_scores = [];
+                        $scoring_categories = getScoringCategoiesAll();
+
+                        while ($category = mysqli_fetch_assoc($scoring_categories)) {
+                            $category_max_scores[$category['category']] = (int) $category['score'];
+                        }
+                        foreach ($all_scores as $score) {
+                            $reviewer_id = $score['reviewer_id'];
+                            $category_name = $score['category'];
+                            $max_score = $category_max_scores[$category_name] ?? 0;
+
+                            if ($max_score <= 0) {
+                                continue;
+                            }
+
+                            $weighted_points = ((int) $score['score'] / $max_score)
+                                * (int) $score['weight'];
+
+                            if (!isset($reviewer_totals[$reviewer_id])) {
+                                $reviewer_totals[$reviewer_id] = [
+                                    'points' => 0,
+                                    'weight' => 0
+                                ];
+                            }
+
+                            $reviewer_totals[$reviewer_id]['points'] += $weighted_points;
+                            $reviewer_totals[$reviewer_id]['weight'] += (int) $score['weight'];
+                        }
+
+                        foreach ($reviewer_totals as $reviewer_id => $total) {
+                            $reviewer_totals[$reviewer_id]['percentage'] =
+                                $total['weight'] > 0
+                                    ? ($total['points'] / $total['weight']) * 100
+                                    : null;
+                        }
+
+                        $valid_totals = array_filter(
+                            array_column($reviewer_totals, 'percentage'),
+                            fn($percentage) => $percentage !== null
+                        );
+
+                        $overall_score = count($valid_totals) > 0
+                            ? array_sum($valid_totals) / count($valid_totals)
+                            : null;
+
                             ?>
                         <?php
                         $answers = getQuestions($id);
@@ -389,14 +565,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <?php endif; ?>
                     </p>
 
-                    <?php if ($answer['comment'] !== NULL): ?>
-                        <div style="margin-left: 2rem;">
-                            <p style="padding: 0.2rem;">Comment:</p>
-                            <p class="application_comments"><?php echo htmlspecialchars($answer['comment'] ?? ''); ?></p>
-                        </div>
-                    <?php endif; ?>
+                   
+                <?php
+                $all_comments = get_all_reviewer_comments(
+                   $id,
+                    $answer['number']
+                );
+
+                foreach ($all_comments as $review):
+                ?>
+                    <div style="margin-left: 2rem;">
+                        <p>
+                            <strong>
+                                <?php echo htmlspecialchars(
+                                    $review['first_name'] . ' ' . $review['last_name']
+                                ); ?>:
+                            </strong>
+                            <?php echo nl2br(htmlspecialchars($review['comment'] ?? '')); ?>
+                        </p>
+                    </div>
+                <?php endforeach; ?>
+
                     <br>
                 <?php endforeach; ?>
+                <h3>Reviewer Scores</h3>
+
+                <?php if (empty($all_scores)): ?>
+                    <p>No scores submitted yet.</p>
+                <?php else: ?>
+                   <?php foreach ($scores_by_reviewer as $reviewer_id => $reviewer_scores): ?>
+                    
+                        <h4>
+                            <?php
+                            $reviewer = get_name_from_id($reviewer_id);
+
+                            echo htmlspecialchars(
+                                $reviewer
+                                    ? $reviewer['first_name'] . ' ' . $reviewer['last_name']
+                                    : $reviewer_id
+                            );
+                            ?>
+                        </h4>
+
+                        <?php foreach ($reviewer_scores as $score): ?>
+                        <p>
+                            <strong>
+                                <?php echo htmlspecialchars($score['category']); ?>:
+                            </strong>
+                            <?php echo (int) $score['score']; ?>
+                            (Weight: <?php echo (int) $score['weight']; ?>%)
+                        </p>
+                       <?php endforeach; ?>
+
+                    <?php $total = $reviewer_totals[$reviewer_id] ?? ['percentage' => null]; ?>
+                     <p>
+                    
+                        <strong>Total Score:</strong>
+
+                        <?php
+                        echo $total['percentage'] !== null
+                            ? number_format($total['percentage'], 2) . '%'
+                            : 'N/A';
+                        ?>
+                    </p>
+                <hr>
+                <?php endforeach; ?>
+
+                
+
+                <?php endif; ?>
+
+                <h3>Overall Application Score</h3>
+
+                <p>
+                    <strong>
+                        <?php
+                        echo $overall_score !== null
+                            ? number_format($overall_score, 2) . '%'
+                            : 'No scores available yet.';
+                        ?>
+                    </strong>
+                </p>
+
                 <?php
                     $scholarship = get_applicant_scholarship($result['id'], $cycle_id);
                     if ($scholarship !== NULL): 
@@ -406,40 +656,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </form>
                     <?php endif; ?>
                 <br>
+
+
+                <?php
+                $assigned_reviewers = get_application_reviewers($id);
+
+                echo '<p><strong>Assigned Reviewers:</strong></p>';
+
+                if (empty($assigned_reviewers)) {
+                    echo '<p>None</p>';
+                } else {
+                    foreach ($assigned_reviewers as $assigned) {
+                        $reviewer = get_name_from_id($assigned['reviewer_id']);
+
+                       if ($reviewer) {
+                           $name = htmlspecialchars(
+                               $reviewer['first_name'] . ' ' . $reviewer['last_name']
+                            );
+
+                            echo '<form class="reviewer-card" method="POST" action="Application.php?id=' .
+                                    urlencode($id) .
+                                    '" onsubmit="return confirm(\'Remove this reviewer and permanently delete their comments and scores?\');">';
+
+                            echo '<input type="hidden" name="application_id" value="' .
+                                    htmlspecialchars($id) . '">';
+
+                            echo '<input type="hidden" name="csrf_token" value="' .
+                                    htmlspecialchars($_SESSION['csrf_token']) . '">';
+
+                            echo '<span class="reviewer-name">' . $name . '</span>';
+
+                            echo '<button type="submit" name="remove_reviewer" value="' .
+                                    htmlspecialchars($assigned['reviewer_id']) .
+                                    '" class="reviewer-remove">Remove</button>';
+
+                            echo '</form>';
+                        }
+                    }
+                }
+                ?>
+
+
                 <form action="Application.php" method='GET'>
                     <div class="application_labels">
                         <label for="CM">Reviewer:</label>
-                        <select name="CM" id="CM" class='application_list_select'>
-                            <?php $reviewers = get_cms();
-                            if ($result['reviewer_id'] == NULL): ?>
-                            <option value="Unselected" class='application_list_option'>Unselected</option>
+                        
+                        <select name="CM" id="CM" class="application_list_select">
+                            <option value="">Select a reviewer</option>
 
-                            <?php foreach ($reviewers as $reviewer): ?>
-                            <option value="<?php echo $reviewer['id'] ?>" class="application_list_option">
-                                <?= htmlspecialchars(($reviewer['first_name'] ?? '') . ' ' . ($reviewer['last_name'] ?? '')) ?>
-                            </option>                                       
-                            <?php endforeach; 
+                            <?php
+                            $reviewers = get_cms();
 
-                            else:
-                                $reviewer = get_name_from_id($result['reviewer_id']);
-                            ?>  
-                            <option value="<?php echo $result['reviewer_id'] ?>"class="application_list_option">
-                                <?= htmlspecialchars(($reviewer['first_name'] ?? '') . ' ' . ($reviewer['last_name'] ?? '')) ?>
-                            </option>
-                            
-                            <option value="Unselected" class='application_list_option'>Unselected</option>
-                            <?php foreach ($reviewers as $reviewer): 
-                                if (!($result['reviewer_id'] === $reviewer['id'])):
+                            foreach ($reviewers as $reviewer):
+                                if (!is_assigned_reviewer($id, $reviewer['id'])):
                             ?>
-                            <option value="<?php echo $reviewer['id'] ?>"class="application_list_option">
-                                <?= htmlspecialchars(($reviewer['first_name'] ?? '') . ' ' . ($reviewer['last_name'] ?? '')) ?>
-                            </option>
+                                <option value="<?php echo htmlspecialchars($reviewer['id']); ?>">
+                                    <?php echo htmlspecialchars(
+                                        $reviewer['first_name'] . ' ' . $reviewer['last_name']
+                                    ); ?>
+                                </option>
                             <?php
                                 endif;
-                                endforeach;    
-                            endif;
+                            endforeach;
                             ?>
                         </select>
+
                     </div>
                     <input type='hidden' name='id' value='<?= htmlspecialchars($_GET['id']);?>'/>
                     <button class="application_buttons" type='submit'>Update Reviewer</button>
@@ -464,9 +745,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $result = retrieve_application($id);
                             $questions = getQuestions($id);
 
-                            if ($result['reviewer_id'] == $_SESSION['_id']):
+                            
+                            if (is_assigned_reviewer($id, $_SESSION['_id'])):
                         ?>
                     <!-- Display each question currently defined by the administrator. -->
+                    <?php if (isset($error)): ?>
+                        <p style="color: red; font-weight: bold;">
+                            <?php echo htmlspecialchars($error); ?>
+                        </p>
+                    <?php endif; ?>
                     <form action="Application.php" method='POST'>
                         <?php while ($question = mysqli_fetch_assoc($questions)):
                         ?>
@@ -482,12 +769,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             Comment:
                             </label>
                             
-                        <textarea
-                            id="question_<?php echo $question['number']; ?>"
-                            name="answers[<?php echo $question['number']; ?>]"
-                            rows="4"
-                            required
-                        ><?php echo $question['comment']; ?></textarea>
+                        
+                            <textarea
+                                id="question_<?php echo $question['number']; ?>"
+                                name="answers[<?php echo $question['number']; ?>]"
+                                rows="4"
+                                
+                            ><?php
+                                echo htmlspecialchars(
+                                    get_reviewer_comment(
+                                        $id,
+                                        $question['number'],
+                                        $_SESSION['_id']
+                                    )
+                                );
+                            ?></textarea>
+
+
+                            <?php
+                            $all_comments = get_all_reviewer_comments(
+                                $id,
+                                $question['number']
+                            );
+
+                            foreach ($all_comments as $review) {
+                                if ($review['reviewer_id'] != $_SESSION['_id']) {
+                                    echo '<p><strong>' .
+                                        htmlspecialchars($review['first_name'] . ' ' . $review['last_name']) .
+                                        ':</strong> ' .
+                                        nl2br(htmlspecialchars($review['comment'] ?? '')) .
+                                        '</p>';
+                                }
+                            }
+                            ?>
 
                         <!-- <h3><?php echo htmlspecialchars($question['question']); ?></h3> -->
 
@@ -501,23 +815,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <br><br>
 
-                            <?php
-                        if($_SESSION['type'] == 'cm' || $_SESSION['type'] == 'Admin')
-                        {
-                        ?>
 
-                            <label for="comments"><strong>Comment</strong></label>
-                            <br>
-                            <textarea
-                                name="comments[<?php echo $question['number']; ?>"
-                                rows="4"
-                                cols="80"><?php
-                                    echo htmlspecialchars($question['comment'] ?? '');
-                                ?>
-                            </textarea>
-                        <?php
-                        }
-                        ?>
 
                         <?php
                         if($_SESSION['type'] == 'Applicant' && !empty($question['comment']))
@@ -532,14 +830,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ?>
 
                         <?php endwhile; ?>
+
+                        <h3>Application Scorecard</h3>
+
+                        <?php
+                        $saved_scores = get_reviewer_scores($id, $_SESSION['_id']);
+                        $scoring_categories = getScoringCategoiesAll();
+
+                        while ($category = mysqli_fetch_assoc($scoring_categories)):
+                        ?>
+                            <div style="margin-bottom: 15px;">
+                                <label>
+                                    <strong>
+                                        <?php echo htmlspecialchars($category['category']); ?>
+                                    </strong>
+                                    (Weight: <?php echo (int) $category['weight']; ?>%)
+                                </label>
+
+                                <select name="scores[<?php echo htmlspecialchars($category['category']); ?>]" required>    
+                                    <option value="">Select Score</option>
+
+                                    <?php for ($score = 1; $score <= (int) $category['score']; $score++): ?>
+                                        <option value="<?php echo $score; ?>"
+                                            <?php echo (($saved_scores[$category['category']] ?? null) === $score) ? 'selected' : ''; ?>>
+                                            <?php echo $score; ?>
+                                        </option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                        <?php endwhile; ?>
                             <input type="hidden" name="application_id" value="<?php echo htmlspecialchars($id); ?>">
-                            <?php
                             
-                                if($_SESSION['type'][0] == 'cm' || $_SESSION['type'] == 'Admin'):
-                            ?>
-                                <button class="application_buttons" type="submit"> Save Comments </button>
-                            <?php endif;
-                            ?>
+                            <button class="application_buttons" type="submit">Save Review</button>
+
                     </form>
                     
                         <?php else:?>
@@ -554,12 +877,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <?php endif; ?>
                             </p>
 
-                            <?php if ($question['comment'] !== NULL): ?>
-                            <div style="margin-left: 2rem;">
-                                <p style="padding: 0.2rem;">Comment:</p>
-                                <p class="application_comments"><?php echo $question['comment']; ?></p>
-                            </div>
-                            <?php endif; ?>
+                            
+                            <?php
+                            $all_comments = get_all_reviewer_comments(
+                                $id,
+                                $question['number']
+                            );
+
+                            foreach ($all_comments as $review):
+                            ?>
+                               <div style="margin-left: 2rem;">
+                                    <p>
+                                        <strong>
+                                           <?php echo htmlspecialchars(
+                                                $review['first_name'] . ' ' . $review['last_name']
+                                            ); ?>:
+                                        </strong>
+                                        <?php echo nl2br(htmlspecialchars($review['comment'] ?? '')); ?>
+                                    </p>
+                                </div>
+                            <?php endforeach; ?>
+
                             <br>
                             <!-- <h3><?php echo htmlspecialchars($question['question']); ?></h3> -->
 
@@ -597,10 +935,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php endif;?>
                 <div class="application_returnLink">
                     <?php if ($admin): ?>
-                        <p><strong><a href="CohortProfile.php?id=<?= urlencode($application['applicant_id']) ?>">Back to Applicant Profile</a></strong></p>
+                        <p><strong><a href="CohortProfile.php?id=<?= urlencode($application['applicant_id']) ?>" style="color: #01488e;">Back to Applicant Profile</a></strong></p>
                         <br>
                     <?php endif; ?>
-                    <p><strong><a href="index.php">Back to Dashboard</a></strong></p>
+                    <p><strong><a href="index.php" style="color: #01488e;">Back to Dashboard</a></strong></p>
                 </div>
             </div>
         </main>

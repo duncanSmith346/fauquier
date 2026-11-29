@@ -275,8 +275,15 @@
                                 <!--Review Status-->
                                 <td class='admin_applicatin_table'>
                                     <?php
-                                    if ($result['reviewStatus'] === 1) echo 'Reviewed';
-                                    else echo 'Not Reviewed';
+
+                                        if (
+                                            $result['appid'] !== null &&
+                                            is_application_fully_reviewed($result['appid'])
+                                        ) {
+                                            echo 'Reviewed';
+                                        } else {
+                                            echo 'Not Reviewed';
+                                        }
                                     ?>
                                 </td>
                                 <!--Decision Status-->
@@ -385,15 +392,31 @@
                                 <a href='Application.php?id=<?= urldecode($result['id'])?>' class='href_application_card'> 
                                     Applicant Name: <?php echo $result['answer1'];?>  
                                 </a>
-                                | Committee Member: 
-                                <?php if ($result['reviewer_id'] === NULL) echo 'undecided';
-                                    else {
-                                        $name = get_name_from_id($result['reviewer_id']);
-                                        echo $name['first_name'];
-                                        echo ' '; 
-                                        echo $name['last_name'];
+                                
+                                | Committee Members:
+                                <?php
+                                    $reviewer_ids = $result['reviewer_ids'] ?? null;
+
+                                    if (empty($reviewer_ids)) {
+                                        echo 'Unassigned';
+                                    } else {
+                                        $ids = explode(',', $reviewer_ids);
+                                        $names = [];
+
+                                        foreach ($ids as $id) {
+                                            $name = get_name_from_id(trim($id));
+
+                                            if ($name) {
+                                                $names[] = htmlspecialchars(
+                                                    $name['first_name'] . ' ' . $name['last_name']
+                                                );
+                                            }
+                                        }
+
+                                        echo implode(', ', $names);
                                     }
                                 ?>
+
                             </div>
                         <?php endforeach; ?>
                         <br>

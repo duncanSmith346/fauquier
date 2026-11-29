@@ -35,6 +35,8 @@ DROP TABLE IF EXISTS `dbadmin`;
 DROP TABLE IF EXISTS `dbcm`; /* this means committee member */
 DROP TABLE IF EXISTS `dbquestions`;
 DROP TABLE IF EXISTS `dbanswers`;
+DROP TABLE IF EXISTS `dbreviewercomments`;
+DROP TABLE IF EXISTS `dbapplicationreviewers`;
 DROP TABLE IF EXISTS `dbapplication`;
 DROP TABLE IF EXISTS `dbpersons`;
 DROP TABLE IF EXISTS `dbscholarships`;
@@ -54,6 +56,8 @@ DROP TABLE IF EXISTS `dbAdmin`;
 DROP TABLE IF EXISTS `dbCM`; /* this means committee member */
 DROP TABLE IF EXISTS `dbQuestions`;
 DROP TABLE IF EXISTS `dbAnswers`;
+DROP TABLE IF EXISTS `dbReviewerComments`;
+DROP TABLE IF EXISTS `dbApplicationReviewers`;
 DROP TABLE IF EXISTS `dbApplication`;
 DROP TABLE IF EXISTS `dbPersons`;
 DROP TABLE IF EXISTS `dbScholarships`;
@@ -174,7 +178,7 @@ INSERT INTO `dbMessages` (`id`, `senderID`, `recipientID`, `title`, `body`, `tim
 --
 
 CREATE TABLE `dbPersons` (
-  `id` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `id` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL PRIMARY KEY,
   `start_date` text DEFAULT NULL,
   `venue` text DEFAULT NULL,
   `first_name` text NOT NULL,
@@ -191,12 +195,12 @@ CREATE TABLE `dbPersons` (
   `email` text DEFAULT NULL,
   `shirt_size` varchar(3) DEFAULT NULL,
   `computer` varchar(3) DEFAULT NULL,
-  `camera` varchar(3) NOT NULL,
-  `transportation` varchar(3) NOT NULL,
-  `contact_name` text NOT NULL,
-  `contact_num` varchar(12) NOT NULL,
-  `relation` text NOT NULL,
-  `contact_time` text NOT NULL,
+  `camera` varchar(3) DEFAULT NULL,
+  `transportation` varchar(3) DEFAULT NULL,
+  `contact_name` DEFAULT NULL,
+  `contact_num` varchar(12) DEFAULT NULL,
+  `relation` text DEFAULT NULL,
+  `contact_time` text DEFAULT NULL,
   `cMethod` text DEFAULT NULL,
   `position` text DEFAULT NULL, /*needs to be changed to not null when ready*/
   `credithours` text DEFAULT NULL,
@@ -227,9 +231,9 @@ CREATE TABLE `dbPersons` (
   `fridays_end` char(5) DEFAULT NULL,
   `saturdays_start` char(5) DEFAULT NULL,
   `saturdays_end` char(5) DEFAULT NULL,
-  `profile_pic` text NOT NULL,
+  `profile_pic` text DEFAULT NULL,
   `force_password_change` tinyint(1) NOT NULL,
-  `gender` varchar(6) NOT NULL
+  `gender` varchar(6) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
 --
@@ -355,6 +359,44 @@ CREATE TABLE `dbApplication` (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- Table structure for dbApplicationReviewers
+
+CREATE TABLE `dbApplicationReviewers` (
+    `application_id` VARCHAR(256) NOT NULL,
+    `reviewer_id` VARCHAR(256) NOT NULL,
+
+    PRIMARY KEY (`application_id`, `reviewer_id`),
+
+    FOREIGN KEY (`application_id`)
+        REFERENCES `dbApplication`(`id`)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (`reviewer_id`)
+        REFERENCES `dbPersons`(`id`)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Table structure for dbReviewerComments
+
+CREATE TABLE `dbReviewerComments` (
+    `application_id` VARCHAR(256) NOT NULL,
+    `question_number` INT NOT NULL,
+    `reviewer_id` VARCHAR(256) NOT NULL,
+    `comment` TEXT,
+
+    PRIMARY KEY (
+        `application_id`,
+        `question_number`,
+        `reviewer_id`
+    ),
+
+    FOREIGN KEY (`application_id`, `reviewer_id`)
+        REFERENCES `dbApplicationReviewers`
+            (`application_id`, `reviewer_id`)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci;
+
 --
 -- Table structure for table `dbScoring`
 --
@@ -366,7 +408,7 @@ CREATE TABLE `dbScoring` (
   `score` int,
   `weight` int,
   `conflictOfInterestAckknowledgement` text,
-  PRIMARY KEY (`application_id`, `catagory`,`reviewer_id`)
+  PRIMARY KEY (`application_id`, `category`,`reviewer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -506,11 +548,13 @@ ALTER TABLE `dbEventVolunteers`
 ALTER TABLE `dbMessages`
   ADD PRIMARY KEY (`id`);
 
+/*
 --
 -- Indexes for table `dbPersons`
 --
 ALTER TABLE `dbPersons`
   ADD PRIMARY KEY (`id`);
+*/
 
 --
 -- Indexes for table `dbTrainingPeriods`
