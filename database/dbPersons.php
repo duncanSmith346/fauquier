@@ -1112,6 +1112,7 @@ function get_cms() {
 
 function add_cm($firstname, $lastname, $email, $phone, $hash) {
 
+    $phone = preg_replace('/\D/', '', $phone);
     $con = connect();
 
     $sql = "INSERT INTO dbPersons

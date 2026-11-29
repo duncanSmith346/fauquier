@@ -286,3 +286,101 @@ function add_comment($comment, $question_number, $application_id) {
 
     return $success;
 }
+
+//Save individual reviewer comments
+//Each comment is associated with three things: 
+//the application, the question, and the reviewer.
+function save_reviewer_comment($comment, $question_number, $application_id, $reviewer_id) {
+    $con = connect();
+
+    $sql = "INSERT INTO dbReviewerComments
+                (application_id, question_number, reviewer_id, comment)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE comment = VALUES(comment)";
+
+    $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "siss",
+        $application_id,
+        $question_number,
+        $reviewer_id,
+        $comment
+    );
+
+    $success = mysqli_stmt_execute($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $success;
+}
+
+//retrieve reviewer comments
+function get_reviewer_comment($application_id, $question_number, $reviewer_id) {
+    $con = connect();
+
+    $sql = "SELECT comment
+            FROM dbReviewerComments
+            WHERE application_id = ?
+              AND question_number = ?
+              AND reviewer_id = ?";
+
+    $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "sis",
+        $application_id,
+        $question_number,
+        $reviewer_id
+    );
+
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $row = mysqli_fetch_assoc($result);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $row['comment'] ?? '';
+}
+
+
+// Get all reviewer comments for one question
+function get_all_reviewer_comments($application_id, $question_number) {
+    $con = connect();
+
+    $sql = "SELECT
+                rc.reviewer_id,
+                rc.comment,
+                p.first_name,
+                p.last_name
+            FROM dbReviewerComments rc
+            INNER JOIN dbPersons p
+                ON rc.reviewer_id = p.id
+            WHERE rc.application_id = ?
+              AND rc.question_number = ?
+            ORDER BY p.last_name, p.first_name";
+
+    $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "si",
+        $application_id,
+        $question_number
+    );
+
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $comments = mysqli_fetch_all($result, MYSQLI_ASSOC);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $comments;
+}
