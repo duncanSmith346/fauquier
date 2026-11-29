@@ -197,7 +197,7 @@ CREATE TABLE `dbPersons` (
   `computer` varchar(3) DEFAULT NULL,
   `camera` varchar(3) DEFAULT NULL,
   `transportation` varchar(3) DEFAULT NULL,
-  `contact_name` DEFAULT NULL,
+  `contact_name` text DEFAULT NULL,
   `contact_num` varchar(12) DEFAULT NULL,
   `relation` text DEFAULT NULL,
   `contact_time` text DEFAULT NULL,
