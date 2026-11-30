@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($type === 'link' && isset($_GET['link'])) {
         $link = $_GET['link'];
         $existingAnswer = mysqli_fetch_assoc(getAnswers($question,$form));
-        var_dump($existingAnswer);
+        
         if ($existingAnswer === NULL) {
             $success = addAnswer($question, $link, $form);
         } else {
