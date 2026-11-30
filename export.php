@@ -65,11 +65,6 @@
 
     $sheet->fromArray($data, null, 'A2');
 
-    foreach (range('A', 'P') as $col) {
-        $sheet->getColumnDimension($col)->setAutoSize(true);
-    }
-
-
     $fromids = formIds($person_id);
 
     $applicationQuestions = getQuestionsExport($fromids['id']);
@@ -82,7 +77,7 @@
     $applicationData = [];
     $scholarshipData = [];
     $commitmentData = [];
-    $allergyDate = [];
+    $allergyData = [];
     $emergencyData = [];
     $onboardingData =[];
     $files = [];
@@ -111,7 +106,7 @@
         if ($result['type'] === 'file') {
             $files[] = 'fileUploads/' . $result['answer'];
         }
-        $allergyDate[] = $result;
+        $allergyData[] = $result;
     }
         while ($result = mysqli_fetch_assoc($emergencyQuestions)) {
         if ($result['type'] === 'file') {
@@ -145,13 +140,23 @@
     $sheet->setCellValue('V5', 'Onboarding Appointment Answer');
     $sheet->setCellValue('W5', 'Question Type');
 
+    foreach (range('A', 'W') as $col) {
+        $sheet->getColumnDimension($col)->setAutoSize(true);
+    }
+
     $sheet->fromArray($applicationData, null, 'A6');
-    $sheet->fromArray($scholarshipData, null, 'D6');
-    $sheet->fromArray($commitmentData, null, 'G6');
+    $sheet->fromArray($scholarshipData, null, 'E6');
+    $sheet->fromArray($commitmentData, null, 'I6');
+    $sheet->fromArray($allergyData, null, 'M6');
+    $sheet->fromArray($emergencyData, null, 'Q6');
+    $sheet->fromArray($onboardingData, null, 'U6');
 
     $sheet->getStyle('B6:B100')->getAlignment()->setWrapText(true);
-    $sheet->getStyle('E6:D100')->getAlignment()->setWrapText(true);
-    $sheet->getStyle('H6:G100')->getAlignment()->setWrapText(true);
+    $sheet->getStyle('F6:F100')->getAlignment()->setWrapText(true);
+    $sheet->getStyle('J6:J100')->getAlignment()->setWrapText(true);
+    $sheet->getStyle('N6:N100')->getAlignment()->setWrapText(true);
+    $sheet->getStyle('R6:R100')->getAlignment()->setWrapText(true);
+    $sheet->getStyle('V6:V100')->getAlignment()->setWrapText(true);
 
     // 4. Save to a file on the server
     $writer = new Xlsx($spreadsheet);
@@ -190,7 +195,7 @@
 
         // 6. Delete the temporary file from the server after download
         unlink($zipPath);
-        exit;
+        
     }
 
     header("location: index.php")

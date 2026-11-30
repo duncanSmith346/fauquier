@@ -805,9 +805,9 @@ function formIds($id) {
             LEFT JOIN dbCohort ON dbCohort.person_id=dbPersons.id
             LEFT JOIN dbCommitment ON dbCohort.id=dbCommitment.cohort_id
             LEFT JOIN dbScholarships ON dbApplication.id=dbScholarships.application_id
-            LEFT JOIN dbCohortFrom allergy ON dbCohort.person_id=dbCohortForm.cohort_id
-            LEFT JOIN dbCohortFrom emergencycontact ON dbCohort.person_id=dbCohortForm.cohort_id
-            LEFT JOIN dbCohortFrom onboarding ON dbCohort.person_id=dbCohortForm.cohort_id
+            LEFT JOIN dbCohortForms allergy ON dbCohort.id=allergy.cohort_id AND allergy.form_type='sampleallergy'
+            LEFT JOIN dbCohortForms emergencycontact ON dbCohort.id=emergencycontact.cohort_id AND emergencycontact.form_type='sampleemergencycontact'
+            LEFT JOIN dbCohortForms onboarding ON dbCohort.id=onboarding.cohort_id AND onboarding.form_type='sampleonboardingappointment'
             WHERE dbPersons.id=? AND (dbPersons.type='applicant' OR dbPersons.type='cohort')";
     
     $stmt = mysqli_prepare($con, $sql);
