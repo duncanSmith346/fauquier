@@ -71,6 +71,7 @@ $commitment = get_applicant_commitment($person_id, $cycle_id);
                 $forms = [
                     'sampleallergy' => 'Allergy Information',
                     'sampleemergencycontact' => 'Emergency Contact',
+                    'sampleonboardingappointment' => 'Onboarding Appointment',
                     'sampleselfassessment' => 'Self-Assessment'
                 ];
                 ?>
