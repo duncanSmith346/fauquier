@@ -796,12 +796,18 @@ function export_list($id) {
 function formIds($id) {
     $con = connect();
 
-    $sql = "SELECT dbApplication.id, dbScholarships.scholarship_id, dbCommitment.commitment_id 
+    $sql = "SELECT dbApplication.id, dbScholarships.scholarship_id, dbCommitment.commitment_id,
+            allergy.form_id AS allergy_id, 
+            emergencycontact.form_id AS emergencycontact_id, 
+            onboarding.form_id AS onboarding_id
             FROM dbPersons
             LEFT JOIN dbApplication ON dbApplication.applicant_id=dbPersons.id
             LEFT JOIN dbCohort ON dbCohort.person_id=dbPersons.id
             LEFT JOIN dbCommitment ON dbCohort.id=dbCommitment.cohort_id
             LEFT JOIN dbScholarships ON dbApplication.id=dbScholarships.application_id
+            LEFT JOIN dbCohortFrom allergy ON dbCohort.person_id=dbCohortForm.cohort_id
+            LEFT JOIN dbCohortFrom emergencycontact ON dbCohort.person_id=dbCohortForm.cohort_id
+            LEFT JOIN dbCohortFrom onboarding ON dbCohort.person_id=dbCohortForm.cohort_id
             WHERE dbPersons.id=? AND (dbPersons.type='applicant' OR dbPersons.type='cohort')";
     
     $stmt = mysqli_prepare($con, $sql);

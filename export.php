@@ -75,10 +75,16 @@
     $applicationQuestions = getQuestionsExport($fromids['id']);
     $scholarshipQuestions = getQuestionsExport($fromids['scholarship_id']);
     $commitmentQuestions = getQuestionsExport($fromids['commitment_id']);
+    $allergyQuestions = getQuestionsExport($fromids['allergy_id']);
+    $onboardingQuestions = getQuestionsExport($fromids['onboarding_id']);
+    $emergencyQuestions = getQuestionsExport($fromids['emergencycontact_id']);
     
     $applicationData = [];
     $scholarshipData = [];
     $commitmentData = [];
+    $allergyDate = [];
+    $emergencyData = [];
+    $onboardingData =[];
     $files = [];
 
     while ($result = mysqli_fetch_assoc($applicationQuestions)) {
@@ -101,16 +107,43 @@
         }    
         $commitmentData[] = $result;
     }
+        while ($result = mysqli_fetch_assoc($allergyQuestions)) {
+        if ($result['type'] === 'file') {
+            $files[] = 'fileUploads/' . $result['answer'];
+        }
+        $allergyDate[] = $result;
+    }
+        while ($result = mysqli_fetch_assoc($emergencyQuestions)) {
+        if ($result['type'] === 'file') {
+            $files[] = 'fileUploads/' . $result['answer'];
+        }
+        $emergencyData[] = $result;
+    }
+        while ($result = mysqli_fetch_assoc($onboardingQuestions)) {
+        if ($result['type'] === 'file') {
+            $files[] = 'fileUploads/' . $result['answer'];
+        }
+        $onboardingData[] = $result;
+    }
 
     $sheet->setCellValue('A5', 'Application Question');
     $sheet->setCellValue('B5', 'Application Answer');
-    $sheet->setCellValue('C5', 'Question type');
+    $sheet->setCellValue('C5', 'Question Type');
     $sheet->setCellValue('E5', 'Scholarship Question');
     $sheet->setCellValue('F5', 'Scholarship Answer');
-    $sheet->setCellValue('G5', 'Question type');
+    $sheet->setCellValue('G5', 'Question Type');
     $sheet->setCellValue('I5', 'Commitment Question');
     $sheet->setCellValue('J5', 'Commitment Answer');
-    $sheet->setCellValue('K5', 'Question type');
+    $sheet->setCellValue('K5', 'Question Type');
+    $sheet->setCellValue('M5', 'Allergy Question');
+    $sheet->setCellValue('N5', 'Allergy Answer');
+    $sheet->setCellValue('O5', 'Question Type');
+    $sheet->setCellValue('Q5', 'Emergency Contact Question');
+    $sheet->setCellValue('R5', 'Emergency Contact Answer');
+    $sheet->setCellValue('S5', 'Question Type');
+    $sheet->setCellValue('U5', 'Onboarding Appointment Question');
+    $sheet->setCellValue('V5', 'Onboarding Appointment Answer');
+    $sheet->setCellValue('W5', 'Question Type');
 
     $sheet->fromArray($applicationData, null, 'A6');
     $sheet->fromArray($scholarshipData, null, 'D6');
