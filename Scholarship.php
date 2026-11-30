@@ -215,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php endwhile; ?>
                     <br><br>
 
-                    <button class="application_buttons" type="submit">Submit Application</button>
+                    <button class="application_buttons" type="submit">Submit Scholarship</button>
                 </form>
                 <?php 
                     endif;

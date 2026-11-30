@@ -469,13 +469,13 @@
                         <img src="images/create-report.svg">
                         <span>Commitment Form</span>
                     </div>
-                    <a class="dashboard-item"
-                        href="https://www.youtube.com/watch?v=uE-1RPDqJAY"
-                        target="_blank"
-                        rel="noopener noreferrer">
-                            <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
-                            <span>Pay Tuition</span>
-                    </a>
+                        <!--<a class="dashboard-item"
+                            href="https://www.youtube.com/watch?v=uE-1RPDqJAY"
+                            target="_blank"
+                            rel="noopener noreferrer">
+                                <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
+                                <span>Pay Tuition</span>
+                        </a>-->
                     <div class="dashboard-item" data-link="CohortForm.php?type=sampleselfassessment">
                         <img src="images/create-report.svg">
                         <span>Self-Assessment</span>
@@ -529,14 +529,6 @@
                             <span style="text-align:center;">Manage Scholarship</span>
                         </div>
                     <?php endif; ?>
-
-                    <a class="dashboard-item"
-                        href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-                        target="_blank"
-                        rel="noopener noreferrer">
-                            <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
-                            <span style="text-align:center;">Pay Application Fee</span>
-                    </a>
 
                     <div class="dashboard-item" data-link="changePassword.php">
                         <img src="images/change-password.svg">

@@ -549,95 +549,88 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
                             : null;
 
                             ?>
-                        <?php
-                        $answers = getQuestions($id);
+                        <?php $answers = getQuestions($id); ?>
 
-                    foreach ($answers as $answer):
-                ?>
-                    <p style="padding: 0.3rem;"><strong>
-                        <?php echo htmlspecialchars($answer['question']); ?>
-                    </strong></p>
-                    <p class="application_responses">
-                        <?php if (($answer['type'] ?? '') === 'file' && $answer['answer'] !== ''): ?>
-                            <a href="downloadFile.php?file=<?php echo urlencode($answer['answer']); ?>">Download file</a>
-                        <?php else: ?>
-                            <?php echo htmlspecialchars($answer['answer']); ?>
-                        <?php endif; ?>
-                    </p>
-
-                   
-                <?php
-                $all_comments = get_all_reviewer_comments(
-                   $id,
-                    $answer['number']
-                );
-
-                foreach ($all_comments as $review):
-                ?>
-                    <div style="margin-left: 2rem;">
-                        <p>
-                            <strong>
-                                <?php echo htmlspecialchars(
-                                    $review['first_name'] . ' ' . $review['last_name']
-                                ); ?>:
-                            </strong>
-                            <?php echo nl2br(htmlspecialchars($review['comment'] ?? '')); ?>
+                    <?php foreach ($answers as $answer):?>
+                        <p style="padding: 0.3rem;"><strong>
+                            <?php echo htmlspecialchars($answer['question']); ?>
+                        </strong></p>
+                        <p class="application_responses">
+                            <?php if (($answer['type'] ?? '') === 'file' && $answer['answer'] !== ''): ?>
+                                <a href="downloadFile.php?file=<?php echo urlencode($answer['answer']); ?>">Download file</a>
+                            <?php else: ?>
+                                <?php echo htmlspecialchars($answer['answer']); ?>
+                            <?php endif; ?>
                         </p>
-                    </div>
-                <?php endforeach; ?>
 
-                    <br>
-                <?php endforeach; ?>
-                <h3>Reviewer Scores</h3>
-
-                <?php if (empty($all_scores)): ?>
-                    <p>No scores submitted yet.</p>
-                <?php else: ?>
-                   <?php foreach ($scores_by_reviewer as $reviewer_id => $reviewer_scores): ?>
                     
-                        <h4>
-                            <?php
-                            $reviewer = get_name_from_id($reviewer_id);
-
-                            echo htmlspecialchars(
-                                $reviewer
-                                    ? $reviewer['first_name'] . ' ' . $reviewer['last_name']
-                                    : $reviewer_id
-                            );
-                            ?>
-                        </h4>
-
-                        <?php foreach ($reviewer_scores as $score): ?>
-                        <p>
-                            <strong>
-                                <?php echo htmlspecialchars($score['category']); ?>:
-                            </strong>
-                            <?php echo (int) $score['score']; ?>
-                            (Weight: <?php echo (int) $score['weight']; ?>%)
-                        </p>
-                       <?php endforeach; ?>
-
-                    <?php $total = $reviewer_totals[$reviewer_id] ?? ['percentage' => null]; ?>
-                     <p>
-                    
-                        <strong>Total Score:</strong>
-
                         <?php
-                        echo $total['percentage'] !== null
-                            ? number_format($total['percentage'], 2) . '%'
-                            : 'N/A';
+                        $all_comments = get_all_reviewer_comments(
+                        $id,
+                            $answer['number']
+                        );
+                        foreach ($all_comments as $review):
                         ?>
-                    </p>
-                <hr>
-                <?php endforeach; ?>
+                            <div style="margin-left: 2rem;">
+                                <p>
+                                    <strong>
+                                        <?php echo htmlspecialchars(
+                                            $review['first_name'] . ' ' . $review['last_name']
+                                        ); ?>:
+                                    </strong>
+                                    <?php echo nl2br(htmlspecialchars($review['comment'] ?? '')); ?>
+                                </p>
+                            </div>
+                        <?php endforeach; ?>
+                    <br>
+                    <?php endforeach; ?>
 
-                
+                <h3>Reviewer Scores</h3>
+                <div style="margin-left: 2rem;">
+                    <?php if (empty($all_scores)): ?>
+                        <p>No scores submitted yet.</p>
+                    <?php else: ?>
+                    <?php foreach ($scores_by_reviewer as $reviewer_id => $reviewer_scores): ?>
+                        
+                            <h4>
+                                <?php
+                                $reviewer = get_name_from_id($reviewer_id);
 
-                <?php endif; ?>
+                                echo htmlspecialchars(
+                                    $reviewer
+                                        ? $reviewer['first_name'] . ' ' . $reviewer['last_name']
+                                        : $reviewer_id
+                                );
+                                ?>
+                            </h4>
 
-                <h3>Overall Application Score</h3>
+                            <?php foreach ($reviewer_scores as $score): ?>
+                            <p>
+                                <strong>
+                                    <?php echo htmlspecialchars($score['category']); ?>:
+                                </strong>
+                                <?php echo (int) $score['score']; ?>
+                                (Weight: <?php echo (int) $score['weight']; ?>%)
+                            </p>
+                        <?php endforeach; ?>
 
-                <p>
+                        <?php $total = $reviewer_totals[$reviewer_id] ?? ['percentage' => null]; ?>
+                        <p>
+                        
+                            <strong>Total Score:</strong>
+
+                            <?php
+                            echo $total['percentage'] !== null
+                                ? number_format($total['percentage'], 2) . '%'
+                                : 'N/A';
+                            ?>
+                        </p>
+                    <hr>
+                    <?php endforeach; ?>
+
+                    <?php endif; ?>
+                </div>
+                <h3>Overall Application Score: 
                     <strong>
                         <?php
                         echo $overall_score !== null
@@ -645,18 +638,10 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
                             : 'No scores available yet.';
                         ?>
                     </strong>
-                </p>
+                </h3>
+                <br><br>
 
-                <?php
-                    $scholarship = get_applicant_scholarship($result['id'], $cycle_id);
-                    if ($scholarship !== NULL): 
-                ?>
-                        <form action='Scholarship.php' method='GET'>
-                            <button class="application_buttons" type='submit' name='id' value='<?php echo $scholarship['scholarship_id'] ?>'>View Scholarship</button>
-                        </form>
-                    <?php endif; ?>
-                <br>
-
+                
 
                 <?php
                 $assigned_reviewers = get_application_reviewers($id);
@@ -695,8 +680,7 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
                     }
                 }
                 ?>
-
-
+            <br>
                 <form action="Application.php" method='GET'>
                     <div class="application_labels">
                         <label for="CM">Reviewer:</label>
@@ -725,7 +709,18 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
                     <input type='hidden' name='id' value='<?= htmlspecialchars($_GET['id']);?>'/>
                     <button class="application_buttons" type='submit'>Update Reviewer</button>
                 </form>
+
                 <br>
+                <?php
+                    $scholarship = get_applicant_scholarship($result['id'], $cycle_id);
+                    if ($scholarship !== NULL): 
+                ?>
+                        <form action='Scholarship.php' method='GET'>
+                            <button class="application_buttons" type='submit' name='id' value='<?php echo $scholarship['scholarship_id'] ?>'>View Scholarship</button>
+                        </form>
+                    <?php endif; ?>
+                <br>
+                
                 <p style="text-align:center"><strong>Decision Status:</strong> <?php echo $result['decisionStatus'] ?></p>
                 <br>
                 <form action="Application.php" method="GET">
