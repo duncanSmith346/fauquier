@@ -27,6 +27,8 @@ if (!$member) {
 
 $cycle_id = '2026';
 $commitment = get_applicant_commitment($person_id, $cycle_id);
+$application = get_applicant_application($person_id, $cycle_id);
+$scholarship = get_applicant_scholarship($application['id'], $cycle_id);
 ?>
 
 <!DOCTYPE html>
@@ -56,6 +58,26 @@ $commitment = get_applicant_commitment($person_id, $cycle_id);
                 <br>
                 <h2>Forms</h2>
 
+                <p>
+                    Application:
+                    <?php if ($application): ?>
+                        <a href="Application.php?id=<?= urlencode($application['id']) ?>">
+                            View Application
+                        </a>
+                    <?php else: ?>
+                        Missing
+                    <?php endif; ?>
+                </p>
+                <p>
+                    Scholarship:
+                    <?php if ($scholarship): ?>
+                        <a href="Scholarship.php?id=<?= urlencode($scholarship['scholarship_id']) ?>">
+                            View Scholarship
+                        </a>
+                    <?php else: ?>
+                        Missing
+                    <?php endif; ?>
+                </p>
                 <p>
                     Commitment:
                     <?php if ($commitment): ?>
