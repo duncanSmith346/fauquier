@@ -414,6 +414,19 @@ CREATE TABLE `dbScoring` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
+-- Table structure for table `dbCohortYear`
+--
+
+CREATE TABLE `dbCohortYear` (
+  `id` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `year` varchar(100),
+  `applicationOpen` date,
+  `applicationDeadline` date,
+  `timelimit` boolean,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
 -- Table structure for table `dbScholarship`
 --
 

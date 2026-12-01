@@ -29,10 +29,15 @@
         $name = $_POST['name'];
         $maxScore = $_POST['maxScore'];
         $weight = $_POST['weight'];
-        $success = addScoringCategory($name, $maxScore, $weight);
-        if ($success) {
-            header("Location: editScoring.php");
-            exit;
+        $valid = true;
+        if ($weight <= 0) $valid = false;
+        if ($maxScore <= 1) $valid = false;
+        if ($valid) {
+            $success = addScoringCategory($name, $maxScore, $weight);
+            if ($success) {
+                header("Location: editScoring.php");
+                exit;
+            }
         }
     }
 ?>
@@ -51,9 +56,9 @@
                     <label for="question">Category Name:</label>
                     <input type="text" id="name" name="name" required/>
                     <label for="maxScore">Max Score:</label>
-                    <input type='number' id='maxScore' name='maxScore' required/>
+                    <input type='number' id='maxScore' name='maxScore' min='2' required/>
                     <label for='weight'>Weight:</label>
-                    <input type='number' id='weight' name='weight' required/>
+                    <input type='number' id='weight' name='weight' min='1' required/>
                     <button type='submit'>Add Score Category</button>
                 </form>
             </div>
