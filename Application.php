@@ -109,7 +109,7 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
 
         // Save an applicant's draft without submitting it
     if ($applicant && ($_POST['action'] ?? '') === 'save') {
-        $answers = $_POST['answers'] ?? [];       
+        $answers = $_POST['answers'] ?? [];
 
         $success = save_draft_application(
             $_SESSION['_id'],
@@ -149,53 +149,48 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
     } else {
         // Read the submitted form fields.
             if ($applicant) {
-            $answers = $_POST['answers'] ?? [];
+                $answers = $_POST['answers'] ?? [];
 
-            // Make sure the applicant answered the questions.
-            if (!is_array($answers) || empty($answers)) {
-                $error = "Please complete the application.";
+                // Make sure the applicant answered the questions.
+                if (!is_array($answers) || empty($answers)) {
+                    $error = "Please complete the application.";
 
-            } elseif (count(array_filter($answers, function ($answer) {
-                if (is_array($answer)) {
-                    return count(array_filter($answer, function ($value) {
-                        return trim((string) $value) !== '';
-                })) > 0;
-            }   
-            return is_string($answer) && trim($answer) !== '';
-            })) !== count($answers)) {
-            $error = "Please answer every question.";
+                } elseif (count(array_filter($answers, function ($answer) {
+                    if (is_array($answer)) {
+                        return count(array_filter($answer, function ($value) {
+                            return trim((string) $value) !== '';
+                    })) > 0;
+                }   
+                return is_string($answer) && trim($answer) !== '';
+                })) !== count($answers)) {
+                $error = "Please answer every question.";
 
-            } elseif (missing_required_file($files, [])) {
-                $error = "Please upload all required files.";
-            } else {
-                // Create a unique ID for this application.
-                $application_id = bin2hex(random_bytes(16));
-                $applicant_id = $_SESSION['_id'];
+                } elseif (missing_required_file($files, [])) {
+                    $error = "Please upload all required files.";
+                } else 
+                {
+                    // Create a unique ID for this application.
+                    $application_id = bin2hex(random_bytes(16));
+                    $applicant_id = $_SESSION['_id'];
 
-                // Save the application and all answers together.
-                $success = submit_application_with_answers(
-                    $application_id,
-                    $applicant_id,
-                    $cycle_id,
-                    $answers,
-                    $files
-                );
+                    // Save the application and all answers together.
+                    $success = submit_application_with_answers(
+                        $application_id,
+                        $applicant_id,
+                        $cycle_id,
+                        $answers,
+                        $files
+                    );
 
-                if ($success) {
-                    header("Location: Application.php?submitted=1");
-                    exit;
-                } else {
-                    $error = "Unable to submit application.";
+                    if ($success) {
+                        header("Location: Application.php?submitted=1");
+                        exit;
+                    } else {
+                        $error = "Unable to submit application.";
+                    }
                 }
             }
         }
-
-            
-        
-        
-
-    }
-
     }
 
     if (
@@ -720,7 +715,7 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
                         </form>
                     <?php endif; ?>
                 <br>
-                
+
                 <p style="text-align:center"><strong>Decision Status:</strong> <?php echo $result['decisionStatus'] ?></p>
                 <br>
                 <form action="Application.php" method="GET">
