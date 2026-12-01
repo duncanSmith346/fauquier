@@ -132,6 +132,8 @@ if (!$admin && $cohort && !$existing_form) {
 
                 $validated_files[$number] = $files[$number];
 
+            } else if ($type === 'link') {
+                continue;
             } else {
 
                 $answer = $answers[$number] ?? '';

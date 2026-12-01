@@ -43,6 +43,7 @@ DROP TABLE IF EXISTS `dbscholarships`;
 DROP TABLE IF EXISTS `dbcommitment`;
 DROP TABLE IF EXISTS `dbcohortforms`;
 DROP TABLE IF EXISTS `dbonboardingappointments`;
+DROP TABLE IF EXISTS 'dbscoring';
 
 DROP TABLE IF EXISTS `dbCourses`;
 DROP TABLE IF EXISTS `dbEventMedia`;
@@ -65,6 +66,7 @@ DROP TABLE IF EXISTS `dbCommitment`;
 DROP TABLE IF EXISTS `dbCohortforms`;
 DROP TABLE IF EXISTS `dbCohortForms`;
 DROP TABLE IF EXISTS `dbOnboardingAppointments`;
+DROP TABLE IF EXISTS 'dbScoring';
 
 SET FOREIGN_KEY_CHECKS = 1;
 
