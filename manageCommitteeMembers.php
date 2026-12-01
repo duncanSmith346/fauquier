@@ -42,7 +42,7 @@
                 <div class="navigation">
                     <a href="addCommitteeMember.php" class='navigation_button'>Add Committee Member</a>
                     <a href='index.php' class='navigation_button'>Home</a>
-                    <a href="Forms.php" class="navigation_button">Forms</a>
+                    <a href="forms.php" class="navigation_button">Forms</a>
                     <a href="manageCommitteeMembers.php" class="navigation_button">Committee Members</a>
                     <a href="personSearch.php" class="navigation_button">Person Search</a>
                     <a href="changePassword.php" class="navigation_button">Change Password</a>
