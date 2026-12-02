@@ -28,7 +28,8 @@ if (!$member) {
 $cycle_id = '2026';
 $commitment = get_applicant_commitment($person_id, $cycle_id);
 $application = get_applicant_application($person_id, $cycle_id);
-$scholarship = get_applicant_scholarship($application['id'], $cycle_id);
+if ($application !== NULL) $scholarship = get_applicant_scholarship($application['id'], $cycle_id);
+else $scholarship = NULL;
 ?>
 
 <!DOCTYPE html>
