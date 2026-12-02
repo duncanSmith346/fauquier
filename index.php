@@ -220,13 +220,13 @@
                             <tr class='admin_applicatin_table'>
                                 <th class='admin_applicatin_table'>Applicant</th>
                                 <th class='admin_applicatin_table'>Application</th>
-                                <th class='admin_applicatin_table'>Documents</th>
                                 <th class='admin_applicatin_table'>Application Fee</th>
                                 <th class='admin_applicatin_table'>Review</th>
                                 <th class='admin_applicatin_table'>Accepted</th>
                                 <th class='admin_applicatin_table'>Commitment</th>
                                 <th class='admin_applicatin_table'>Tuition</th>
                                 <th class='admin_applicatin_table'>Onboarding</th>
+                                <th class='admin_applicatin_table'>Documents</th>
                             </tr>
                             <?php foreach($results as $result) : ?>
                             <tr class='admin_applicatin_table'>
@@ -251,8 +251,6 @@
                                         </form>
                                     <?php endif; ?>
                                 </td>
-                                <!--Documents-->
-                                <td class='admin_applicatin_table'>unfinished</td>
                                 <!--Application Fee-->
                                 <td class='admin_applicatin_table'>
                                     <?php if ($result['appid'] !== NULL): ?>
@@ -339,6 +337,13 @@
                                     <?php else: ?>
                                          Not Submitted
                                     <?php endif; ?>
+                                </td>
+                                <!--Documents-->
+                                <td class='admin_applicatin_table'>
+                                    <form action='export.php' method='POST'>
+                                        <input type='hidden' name='id' value='<?php echo $result['person_id']; ?>' />
+                                        <button class="payment-toggle tdButton" type='submit'>Export Profile</button>
+                                    </form>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
