@@ -422,7 +422,7 @@ CREATE TABLE `dbCohortYear` (
   `year` varchar(100),
   `applicationOpen` date,
   `applicationDeadline` date,
-  `timelimit` boolean,
+  `enforce` boolean,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

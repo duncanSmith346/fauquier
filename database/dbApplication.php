@@ -1758,3 +1758,70 @@ function is_application_fully_reviewed($application_id) {
 
     return true;
 }
+
+function getCohortYear($id) {
+    $con = connect();
+
+    $sql = "SELECT *
+            FROM dbCohortYear
+            WHERE id = ?";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    
+    $row = mysqli_fetch_assoc($result);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $row;
+}
+
+function getCohortYears() {
+    $con = connect();
+
+    $sql = "SELECT * FROM dbCohortYear";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $result;
+}
+
+function addCohortYear($year, $opendate, $deadline, $id) {
+    $con = connect();
+
+    $sql = "INSERT INTO dbCohortYear
+            (year, applicationOpen, applicationDeadline, id)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                applicationOpen = VALUES(applicationOpen),
+                applicationDeadline = VALUES(applicationDeadline),
+                year = VALUES(year)";
+
+    $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "isss",
+        $year,
+        $opendate,
+        $deadline,
+        $id,
+    );
+
+    $success = mysqli_stmt_execute($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $success;
+}

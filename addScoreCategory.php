@@ -53,7 +53,7 @@
         <main>
             <div class="question-container">
                 <form action='addScoreCategory.php' method='POST'>
-                    <label for="question">Category Name:</label>
+                    <label for="name">Category Name:</label>
                     <input type="text" id="name" name="name" required/>
                     <label for="maxScore">Max Score:</label>
                     <input type='number' id='maxScore' name='maxScore' min='2' required/>
