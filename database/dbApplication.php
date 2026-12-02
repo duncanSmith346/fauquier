@@ -902,8 +902,8 @@ function submit_saved_draft($application_id) {
 
     $sql = "UPDATE dbApplication
             SET submittedAt = CURRENT_DATE
-            WHERE scholarship_id = ?
-            AND submittedDate IS NULL";
+            WHERE id = ?
+            AND submittedAt IS NULL";
 
     $stmt = mysqli_prepare($con, $sql);
     mysqli_stmt_bind_param($stmt, "s", $application_id);
@@ -920,9 +920,9 @@ function submit_saved_scholarship($scholarship_id) {
     $con = connect();
 
     $sql = "UPDATE dbScholarships
-            SET submittedAt = CURRENT_DATE
-            WHERE id = ?
-            AND submittedAt IS NULL";
+            SET submittedDate = CURRENT_DATE
+            WHERE scholarship_id = ?
+            AND submittedDate IS NULL";
 
     $stmt = mysqli_prepare($con, $sql);
     mysqli_stmt_bind_param($stmt, "s", $scholarship_id);

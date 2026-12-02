@@ -309,7 +309,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($answers as $answer):
                 ?>
                 <p style="padding: 0.3rem;"><strong>
-                    Question <?php echo htmlspecialchars($answer['number']); ?>:
                     <?php echo htmlspecialchars($answer['question']); ?>
                 </p></strong>
                 <p class="application_responses">
