@@ -476,10 +476,10 @@
                                 <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
                                 <span>Pay Tuition</span>
                         </a>-->
-                    <div class="dashboard-item" data-link="CohortForm.php?type=sampleselfassessment">
-                        <img src="images/create-report.svg">
-                        <span>Self-Assessment</span>
-                    </div>
+                        <!--<div class="dashboard-item" data-link="CohortForm.php?type=sampleselfassessment">
+                            <img src="images/create-report.svg">
+                            <span>Self-Assessment</span>
+                        </div>-->
                     <div class="dashboard-item" data-link="CohortForm.php?type=sampleemergencycontact">
                         <img src="images/create-report.svg">
                         <span style="text-align:center;">Emergency Contact</span>
