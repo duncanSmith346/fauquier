@@ -206,6 +206,7 @@
             <?php if ($admin):?>
                 <div class="admin_dashboard">
                     <div class="navigation">
+                        <a href="index.php" class="navigation_button">Home</a>
                         <a href="forms.php" class="navigation_button">Forms</a>
                         <a href="manageCommitteeMembers.php" class="navigation_button">Committee Members</a>
                         <a href='editScoring.php' class="navigation_button"> Scoring</a>
