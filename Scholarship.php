@@ -89,6 +89,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($applicant) {
             $answers = $_POST['answers'] ?? [];
 
+            //save sch here?
+
             // Make sure the applicant answered the questions.
             if (!is_array($answers) || empty($answers)) {
                 $error = "Please complete the scholarship.";
@@ -214,8 +216,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <br><br>
                     <?php endwhile; ?>
                     <br><br>
+                    <!--<button class="application_buttons" type="submit" name="action" value="save">Save Scholarship</button>-->
 
-                    <button class="application_buttons" type="submit">Submit Application</button>
+                    <button class="application_buttons" type="submit">Submit Scholarship</button>
+
                 </form>
                 <?php 
                     endif;
