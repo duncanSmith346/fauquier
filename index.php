@@ -367,7 +367,7 @@
                 <div class="admin_dashboard">
                     <div class="navigation">
                         <a style="text-align:center;" href="index.php" class="navigation_button"> Applications </a>
-                        <a href="changePassword.php" class="navigation_button">Change Password</a>
+                        <a style="text-align:center;" href="changePassword.php" class="navigation_button">Change Password</a>
                         <a style="text-align:center;" href="logout.php" class="navigation_button"> Log out </a>
                     </div>
                     <div class='cm_application_list'>
@@ -446,22 +446,6 @@
             <!-- Dashboard for if Cohort -->
             <?php if ($cohort): ?> 
                 <div id="dashboard">
-                    <?php
-                        require_once('database/dbMessages.php');
-                        $unreadMessageCount = get_user_unread_count($person->get_id());
-                        $inboxIcon = 'inbox.svg';
-                        if ($unreadMessageCount) {
-                            $inboxIcon = 'inbox-unread.svg';
-                        }
-                    ?>
-                    <div class="dashboard-item" data-link="inbox.php">
-                        <img src="images/<?php echo $inboxIcon ?>">
-                        <span>Notifications<?php 
-                            if ($unreadMessageCount > 0) {
-                                echo ' (' . $unreadMessageCount . ')';
-                            }
-                        ?></span>
-                    </div>
                     <div class="dashboard-item" data-link="CohortForm.php?type=sampleonboardingappointment">
                         <img src="images/view-calendar.svg">
                         <span style="text-align:center;">Onboarding Appointment</span>
@@ -470,17 +454,17 @@
                         <img src="images/create-report.svg">
                         <span>Commitment Form</span>
                     </div>
-                    <a class="dashboard-item"
-                        href="https://www.youtube.com/watch?v=uE-1RPDqJAY"
-                        target="_blank"
-                        rel="noopener noreferrer">
-                            <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
-                            <span>Pay Tuition</span>
-                    </a>
-                    <div class="dashboard-item" data-link="CohortForm.php?type=sampleselfassessment">
-                        <img src="images/create-report.svg">
-                        <span>Self-Assessment</span>
-                    </div>
+                        <!--<a class="dashboard-item"
+                            href="https://www.youtube.com/watch?v=uE-1RPDqJAY"
+                            target="_blank"
+                            rel="noopener noreferrer">
+                                <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
+                                <span>Pay Tuition</span>
+                        </a>-->
+                        <!--<div class="dashboard-item" data-link="CohortForm.php?type=sampleselfassessment">
+                            <img src="images/create-report.svg">
+                            <span>Self-Assessment</span>
+                        </div>-->
                     <div class="dashboard-item" data-link="CohortForm.php?type=sampleemergencycontact">
                         <img src="images/create-report.svg">
                         <span style="text-align:center;">Emergency Contact</span>
@@ -488,10 +472,6 @@
                     <div class="dashboard-item" data-link="CohortForm.php?type=sampleallergy">
                         <img src="images/create-report.svg">
                         <span>Allergy Information</span>
-                    </div>
-                    <div class="dashboard-item" data-link="documents.php">
-                        <img src="images/document.svg">
-                        <span>View Forms</span>
                     </div>
                     <div class="dashboard-item" data-link="TShirtSize.php">
                         <img src="images/t-shirt.svg">
@@ -530,14 +510,6 @@
                             <span style="text-align:center;">Manage Scholarship</span>
                         </div>
                     <?php endif; ?>
-
-                    <a class="dashboard-item"
-                        href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-                        target="_blank"
-                        rel="noopener noreferrer">
-                            <span class="payment-icon" style="font-size: 6rem !important; line-height: 6rem;">$</span>
-                            <span style="text-align:center;">Pay Application Fee</span>
-                    </a>
 
                     <div class="dashboard-item" data-link="changePassword.php">
                         <img src="images/change-password.svg">

@@ -49,11 +49,10 @@
                 foreach($categories as $category): ?>
                     <div class='question_card'>
                         <?php
-                        
                             echo $category['category'];
                             echo ", Max Score: ";
                             echo $category['score'];
-                            echo ", Weight: ";
+                            echo ", Weight %: ";
                             echo $category['weight'];
                         ?>
                         <form action="removeScoringCategory.php" Method='GET'>
