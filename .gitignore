@@ -1,0 +1,12 @@
+vendor/
+composer.json
+composer.lock
+node_modules/
+package.json
+package-lock.json
+old_tests/
+tests/
+src/
+phpunit.xml
+*.xlsx
+fileuploads/
