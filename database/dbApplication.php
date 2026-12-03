@@ -1825,3 +1825,41 @@ function addCohortYear($year, $opendate, $deadline, $id) {
 
     return $success;
 }
+
+function checkYearOverlap($open, $close, $id) {
+    $con = connect();
+
+    $sql = "SELECT *
+        FROM dbCohortYear
+        WHERE id != ? AND applicationOpen < ? 
+        AND applicationDeadline > ?";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "sss", $id, $close, $open);
+    mysqli_stmt_execute($stmt);
+
+    $results = mysqli_stmt_get_result($stmt);
+    $result = mysqli_fetch_assoc($results);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+    return $result;
+}
+
+function getCurrentCohortYear() {
+    $con = connect();
+
+    $sql = "SELECT *
+        FROM dbCohortYear
+        WHERE CURRENT_DATE BETWEEN applicationOpen AND applicationDeadline";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_execute($stmt);
+
+    $results = mysqli_stmt_get_result($stmt);
+    $result = mysqli_fetch_assoc($results);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+    return $result;
+}

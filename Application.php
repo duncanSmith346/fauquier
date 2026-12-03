@@ -52,7 +52,9 @@ $cm = $person->get_type()[0] == 'cm';
 $cohort = $person->get_type()[0] == 'cohort';
 
 // Set the current application cycle.
-$cycle_id = '2026';
+$cycle = getCurrentCohortYear();
+if ($cycle) $cycle_id = $cycle['id'];
+else $cycle_id = NULL;
 
 
 // Retrieve the current application questions from the database,
@@ -134,7 +136,7 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
 
     } elseif ($applicant) {
 
-    if ($applicant && $existing_application && $existing_application['submittedAt'] === null) {
+    if ($applicant && $existing_application && $existing_application['submittedAt'] === null && $cycle_id !== NULL) {
         $answers = $_POST['answers'] ?? [];
 
         if (missing_required_file($files, $saved_answers)) {
@@ -148,7 +150,7 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
     }
     } else {
         // Read the submitted form fields.
-            if ($applicant) {
+            if ($applicant && $cycle_id !== NULL) {
                 $answers = $_POST['answers'] ?? [];
 
                 // Make sure the applicant answered the questions.
@@ -384,7 +386,12 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
                     } else {
                         echo "<p style=text-align:center;>Pending Review</p>";
                     }
-                ?>
+
+                elseif ($cycle_id === NULL): ?>
+                    <h2 style="text-align:center;">Application Cycle Closed</h2>
+                    <?php 
+                    echo "<p style=text-align:center;>Application window is closed</p>";
+                ?> 
                 <br>
                 <?php else: ?>
 

@@ -48,7 +48,9 @@ $cm = $person->get_type()[0] == 'cm';
 $cohort = $person->get_type()[0] == 'cohort';
 
 // Set the current application cycle.
-$cycle_id = '2026';
+$cycle = getCurrentCohortYear();
+if ($cycle) $cycle_id = $cycle['id'];
+else $cycle_id = NULL;
 
 
 // Retrieve the current application questions from the database,
@@ -57,7 +59,7 @@ $questions = getQuestions('samplescholarshi');
 
 // Check whether this user already has an application for this cycle.
 $applicant_id = $_SESSION['_id'];
-if ($applicant) {
+if ($applicant && $cycle_id !== NULL) {
     $application_id = get_applicant_application($applicant_id, $cycle_id);
 
     // Require an application before accessing scholarships.
@@ -70,7 +72,7 @@ if ($applicant) {
         $application_id['id'],
         $cycle_id
     );
-}
+} else $existing_Scholarship = NULL;
 
 $id = NULL;
 $choice = NULL;
@@ -86,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
         // Read the submitted form fields.
-        if ($applicant) {
+        if ($applicant && $cycle_id !== NULL) {
             $answers = $_POST['answers'] ?? [];
 
             //save sch here?
@@ -162,7 +164,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <h2 style="text-align:center;">Application Status</h2>
                     <br>
                     <p style="text-align:center;">submitted</p><br>
-
+                <?php elseif ($cycle_id === NULL) : ?>
+                    <h2 style="text-align:center;">Application Cycle Closed</h2>
+                    <br>
                 <?php else: ?>
 
                 <!-- No application exists yet, so show the form. -->
