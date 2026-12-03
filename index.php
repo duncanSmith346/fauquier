@@ -497,7 +497,10 @@
             <!-- Dashboard for if Applicant -->
             <?php if ($applicant): ?>
                 <?php
-                    $application = get_applicant_application($_SESSION['_id'], '2026');
+                    $cycle = getCurrentCohortYear();
+                    if ($cycle) $cycle_id = $cycle['id'];
+                    else $cycle_id = NULL;
+                    $application = get_applicant_application($_SESSION['_id'], $cycle_id);
                 ?>
                 <div style="width:90%;margin:auto;" id="dashboard">
                     <div class="dashboard-item" data-link="Application.php">

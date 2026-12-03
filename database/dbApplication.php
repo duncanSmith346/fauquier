@@ -737,6 +737,165 @@ function save_draft_application($applicant_id, $cycle_id, $answers, $files) {
     }
 }
 
+// Save an application without submitting it
+function save_draft_scholarship($application_id, $cycle_id, $answers, $files) {
+    $con = connect();
+    mysqli_begin_transaction($con);
+    $new_files = [];
+    $old_files = [];
+
+    try {
+        // Check whether the applicant already has filled a scholarship form
+        $sql = "SELECT scholarship_id, submittedDate
+                FROM dbScholarships
+                WHERE application_id = ? AND cycle_id = ?
+                FOR UPDATE";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "ss", $application_id, $cycle_id);
+        mysqli_stmt_execute($stmt);
+
+        $result = mysqli_stmt_get_result($stmt);
+        $scholarship = mysqli_fetch_assoc($result);
+        mysqli_stmt_close($stmt);
+
+        if ($scholarship) {
+            // Prevent changes after final submission
+            if ($scholarship['submittedDate'] !== null) {
+                throw new Exception("Scholarship form already submitted.");
+            }
+
+            // Reuse the existing scholarship ID
+            $scholarship_id = $scholarship['scholarship_id'];
+
+            // Update the last saved date
+            $sql = "UPDATE dbScholarships
+                    SET createdAt = CURRENT_DATE
+                    WHERE scholarship_id = ?";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param($stmt, "s", $scholarship_id);
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+
+        }
+        else {
+            // Create a new draft scholarship form
+            $scholarship_id = bin2hex(random_bytes(16));
+
+            $sql = "INSERT INTO dbScholarships
+                    (scholarship_id, application_id, cycle_id, savedAt)
+                    VALUES (?, ?, ?, CURRENT_DATE)";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param(
+                $stmt,
+                "sss",
+                $scholarship_id,
+                $application_id,
+                $cycle_id
+            );
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+        // Save every answer, including empty answers
+        foreach ($answers as $number => $answer) {
+            $number = (int) $number;
+            
+            // Convert the answer to a string
+            if (is_array($answer)) {
+                $answer = implode(", ", $answer);
+            }
+
+            $answer = trim((string) $answer);
+
+            // Retrieve the original question
+            $question = getQuestion('samplescholarshi', $number);
+
+            if (!$question) {
+                throw new Exception("Question not found: " . $number);
+            }
+            if ($question['type'] === 'file') continue;
+            // Check whether this answer already exists
+            $sql = "SELECT number
+                    FROM dbQuestions
+                    WHERE application_id = ? AND number = ?";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param($stmt, "si", $scholarship_id, $number);
+            mysqli_stmt_execute($stmt);
+
+            $result = mysqli_stmt_get_result($stmt);
+            $existing_answer = mysqli_fetch_assoc($result);
+            mysqli_stmt_close($stmt);
+            
+            if ($existing_answer) {
+                // Update the existing answer
+                // Do not change the committee's comment
+                $sql = "UPDATE dbQuestions
+                        SET answer = ?
+                        WHERE application_id = ? AND number = ?";
+
+                $stmt = mysqli_prepare($con, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "ssi",
+                    $answer,
+                    $scholarship_id,
+                    $number
+                );
+
+            } else {
+                // Insert an answer that has not been saved before
+                $sql = "INSERT INTO dbQuestions
+                        (number, application_id, answer, question, type)
+                        VALUES (?, ?, ?, ?, ?)";
+
+                $stmt = mysqli_prepare($con, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "issss",
+                    $number,
+                    $scholarship_id,
+                    $answer,
+                    $question['question'],
+                    $question['type']
+                );
+            }
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+        save_uploaded_files($con, $scholarship_id, $files, $new_files, $old_files, 'samplescholarshi');
+
+        // Commit all changes together
+        mysqli_commit($con);
+        mysqli_close($con);
+
+        return true;
+    }
+    catch (Throwable $e) {
+        // Undo changes if anything fails
+        mysqli_rollback($con);
+        mysqli_close($con);
+
+        error_log("Scholarship draft save failed: " . $e->getMessage());
+
+        return false;
+    }
+}
+
 // Mark an existing saved draft as submitted
 function submit_saved_draft($application_id) {
     $con = connect();
@@ -748,6 +907,25 @@ function submit_saved_draft($application_id) {
 
     $stmt = mysqli_prepare($con, $sql);
     mysqli_stmt_bind_param($stmt, "s", $application_id);
+
+    $success = mysqli_stmt_execute($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $success;
+}
+// Mark an existing saved scholarship as submitted
+function submit_saved_scholarship($scholarship_id) {
+    $con = connect();
+
+    $sql = "UPDATE dbScholarships
+            SET submittedDate = CURRENT_DATE
+            WHERE scholarship_id = ?
+            AND submittedDate IS NULL";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $scholarship_id);
 
     $success = mysqli_stmt_execute($stmt);
 

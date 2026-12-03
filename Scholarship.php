@@ -74,6 +74,17 @@ if ($applicant && $cycle_id !== NULL) {
     );
 } else $existing_Scholarship = NULL;
 
+$saved_answers = [];
+if ($applicant && $existing_Scholarship &&
+    $existing_Scholarship['submittedDate'] === null) {
+
+    $saved_questions = getQuestions($existing_Scholarship['scholarship_id']);
+
+    foreach ($saved_questions as $question) {
+        $saved_answers[$question['number']] = $question['answer'];
+    }
+}
+
 $id = NULL;
 $choice = NULL;
 $success = NULL;
@@ -82,53 +93,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $files = get_uploaded_files();
 
-    // Stop applicants from submitting twice in the same cycle.
-    if ($existing_Scholarship) {
-        $error = "You have already submitted an scholarship for this cycle.";
+    if ($applicant && ($_POST['action'] ?? '') === 'save' && $cycle_id !== NULL) {
+        $answers = $_POST['answers'] ?? [];
 
-    } else {
-        // Read the submitted form fields.
-        if ($applicant && $cycle_id !== NULL) {
+        $success = save_draft_scholarship(
+            $application_id['id'],
+            $cycle_id,
+            $answers,
+            $files
+        );
+
+        if ($success) {
+            header("Location: Scholarship.php?saved=1");
+            exit;
+        } else {
+            $error = "Unable to save scholarship form.";
+        }
+    }
+
+    // Stop applicants from submitting twice in the same cycle.
+    if ($applicant && ($_POST['action'] ?? '') === 'save') {
+    // Save was already handled above.
+    } 
+    elseif ($applicant && $existing_Scholarship && $existing_Scholarship['submittedDate'] !== null) {
+        $error = "You have already submitted a scholarship for this cycle.";
+    } 
+    elseif ($applicant) {
+
+        if ($applicant && $existing_Scholarship && $existing_Scholarship['submittedDate'] === null) {
             $answers = $_POST['answers'] ?? [];
 
-            //save sch here?
-
-            // Make sure the applicant answered the questions.
-            if (!is_array($answers) || empty($answers)) {
-                $error = "Please complete the scholarship.";
-
-            } elseif (count(array_filter($answers, function ($answer) {
-                return is_string($answer) && trim($answer) !== '';
-            })) !== count($answers)) {
-                $error = "Please answer every question.";
-
-            } elseif (missing_required_file($files, [])) {
+            if (missing_required_file($files, $saved_answers)) {
                 $error = "Please upload all required files.";
+            } elseif(save_draft_scholarship($application_id['id'], $cycle_id, $answers,$files)
+                && submit_saved_scholarship($existing_Scholarship['scholarship_id'])) {
+                header("Location: Scholarship.php?submitted=1");
+                exit;
             } else {
-                // Create a unique ID for this application.
-                $scholarship_id = bin2hex(random_bytes(16));
-                $applicant_id = $_SESSION['_id'];
-                $application_id = get_applicant_application($applicant_id, $cycle_id);
-                // Save the application and all answers together.
-                $success = submit_Scholarship_with_answers(
-                    $scholarship_id,
-                    $application_id['id'],
-                    $cycle_id,
-                    $answers,
-                    $files
-                );
+                $error = "Unable to submit scholarship form.";
+            }
+        } 
+        else {
+            // Read the submitted form fields.
+            if ($applicant) {
+                $answers = $_POST['answers'] ?? [];
 
-                if ($success) {
-                    header("Location: Scholarship.php?submitted=1");
-                    exit;
+                // Make sure the applicant answered the questions.
+                if (!is_array($answers) || empty($answers)) {
+                    $error = "Please complete the scholarship.";
+
+                } elseif (count(array_filter($answers, function ($answer) {
+                    return is_string($answer) && trim($answer) !== '';
+                })) !== count($answers)) {
+                    $error = "Please answer every question.";
+
+                } elseif (missing_required_file($files, [])) {
+                    $error = "Please upload all required files.";
                 } else {
-                    $error = "Unable to submit Scholarship.";
+                    // Create a unique ID for this application.
+                    $scholarship_id = bin2hex(random_bytes(16));
+                    $applicant_id = $_SESSION['_id'];
+                    $application_id = get_applicant_application($applicant_id, $cycle_id);
+                    // Save the application and all answers together.
+                    $success = submit_Scholarship_with_answers(
+                        $scholarship_id,
+                        $application_id['id'],
+                        $cycle_id,
+                        $answers,
+                        $files
+                    );
+
+                    if ($success) {
+                        header("Location: Scholarship.php?submitted=1");
+                        exit;
+                    } else {
+                        $error = "Unable to submit Scholarship.";
+                    }
                 }
             }
-        }
-        if ($cm) {
-            header("Location: index.php");
-            exit;
+            if ($cm) {
+                header("Location: index.php");
+                exit;
+            }
         }
     }
 }
@@ -159,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php echo htmlspecialchars($error); ?>
                 </p>
                 <?php endif; ?>
-                <?php if ($existing_Scholarship): ?>
+                <?php if ($existing_Scholarship && $existing_Scholarship['submittedDate'] !== null): ?>
                     <!-- Show the status of an existing application. -->
                     <h2 style="text-align:center;">Application Status</h2>
                     <br>
@@ -186,19 +232,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 name="answers[<?php echo $question['number']; ?>]"
                                 rows="4"
                                 required
-                            ></textarea>
+                            ><?php echo htmlspecialchars($saved_answers[$question['number']] ?? ''); ?></textarea>
                         <?php elseif($question['type'] === 'checkbox'): 
-                            $ans = getAnswers($question['number'],'samplescholarshi');
-                            foreach($ans as $an):
+                            $ans = getAnswers($question['number'],'samplescholarshi'); ?>
+                            <input type="hidden" name="answers[<?php echo $question['number']; ?>][]" value="">
+                        <?php foreach($ans as $an):
                             ?>
                                 <br>
-                                <input type="checkbox" id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>]" value='<?php echo $an['answer'];?>'><?php echo $an['answer'];?>
+                                <input type="checkbox" id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>][]" value="<?php echo $an['answer'];?>"
+                                <?php echo in_array($an['answer'], explode(', ', $saved_answers[$question['number']] ?? '')) ? 'checked' : ''; ?>><?php echo $an['answer'];?>
                             <?php endforeach; ?>
                         <?php elseif($question['type'] === 'multipleChoice'):
                             $ans = getAnswers($question['number'],'samplescholarshi'); ?>
                             <Select id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>]">
                                 <?php foreach($ans as $an): ?>
-                                    <option type="select" id="question_<?php echo $question['number']; ?>" value='<?php echo $an['answer'];?>'><?php echo $an['answer'];?></option>
+                                    <option value="<?php echo htmlspecialchars($an['answer']); ?>"
+                                            <?php echo (($saved_answers[$question['number']] ?? '') === $an['answer']) ? 'selected' : ''; ?>>
+                                            <?php echo htmlspecialchars($an['answer']); ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </Select>
                         <?php elseif ($question['type'] === 'file'): ?>
@@ -215,16 +266,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <a href="<?php echo $an['answer']; ?>"><?php echo $an['answer']; ?></a>
                             <?php endforeach; ?>
                         <?php else: ?>
-                            <input type="<?php echo $question['type']; ?>" id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>]"></input>
+                            <input type="<?php echo $question['type']; ?>" 
+                            id="question_<?php echo $question['number']; ?>" 
+                            name="answers[<?php echo $question['number']; ?>]" 
+                            value="<?php echo htmlspecialchars($saved_answers[$question['number']] ?? '');?>"
+                            ></input>
                         <?php endif; ?>
                         <br><br>
                     <?php endwhile; ?>
                     <br><br>
-                    <!--<button class="application_buttons" type="submit" name="action" value="save">Save Scholarship</button>-->
+                    <button class="application_buttons" type="submit" name="action" value="save" formnovalidate
+                        <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
+                            style="background-color: grey; color: white;"
+                        <?php endif; ?>
+                        >Save Scholarship</button>
 
-                    <button class="application_buttons" type="submit">Submit Scholarship</button>
+                    <button class="application_buttons" type="submit" name="action" value="submit">Submit Scholarship</button>
 
                 </form>
+
+                <script>
+                    const form = document.querySelector('form[method="POST"]');
+                    const saveButton = form.querySelector('button[value="save"]');
+
+                    form.addEventListener('input', function () {
+                        saveButton.style.backgroundColor = '';
+                        saveButton.style.color = '';
+                    });
+
+                    form.addEventListener('change', function () {
+                        saveButton.style.backgroundColor = '';
+                        saveButton.style.color = '';
+                    });
+                </script>
+
                 <?php 
                     endif;
                     elseif($admin):
@@ -238,7 +313,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($answers as $answer):
                 ?>
                 <p style="padding: 0.3rem;"><strong>
-                    Question <?php echo htmlspecialchars($answer['number']); ?>:
                     <?php echo htmlspecialchars($answer['question']); ?>
                 </p></strong>
                 <p class="application_responses">

@@ -433,7 +433,9 @@ CREATE TABLE `dbCohortYear` (
 CREATE TABLE `dbScholarships` (
   `scholarship_id` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
   `application_id` varchar(256) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `createdAt` date NOT NULL DEFAULT (CURRENT_DATE),
   `scholarshipStatus` text,
+  `savedAt` date DEFAULT NULL,
   `submittedDate` date,
   `decisionStatus` boolean,
   `amountAwarded` int,
