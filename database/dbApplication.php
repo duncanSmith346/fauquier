@@ -737,7 +737,7 @@ function save_draft_application($applicant_id, $cycle_id, $answers, $files) {
     }
 }
 
-// Save an application without submitting it
+// Save a scholarship without submitting it
 function save_draft_scholarship($application_id, $cycle_id, $answers, $files) {
     $con = connect();
     mysqli_begin_transaction($con);
@@ -1230,6 +1230,202 @@ function submit_commitment_with_answers($commitment_id, $person_id, $cycle_id, $
         error_log("Commitment submission failed: " . $e->getMessage());
         return false;
     }
+}
+
+function save_draft_commitment($person_id, $cycle_id, $answers, $files) {
+    $con = connect();
+    mysqli_begin_transaction($con);
+    $new_files = [];
+    $old_files = [];
+
+    try {
+        //get cohort record
+        $sql = "SELECT id
+                FROM dbCohort
+                WHERE person_id = ?
+                AND Cycle_id = ?";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "ss", $person_id, $cycle_id);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        $cohort = mysqli_fetch_assoc($result);
+        mysqli_stmt_close($stmt);
+
+        if (!$cohort) {
+            throw new Exception("No cohort found.");
+        }
+
+        $cohort_id = $cohort['id'];
+
+        // Check whether the applicant already has an application
+        $sql = "SELECT commitment_id, submittedDate
+                FROM dbCommitment
+                WHERE cohort_id = ? AND cycle_id = ?
+                FOR UPDATE";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "ss", $cohort_id, $cycle_id);
+        mysqli_stmt_execute($stmt);
+
+        $result = mysqli_stmt_get_result($stmt);
+        $commitment_frm = mysqli_fetch_assoc($result);
+        mysqli_stmt_close($stmt);
+
+        if ($commitment_frm) {
+            // Prevent changes after final submission
+            if ($commitment_frm['submittedDate'] !== null) {
+                throw new Exception("Commitment form already submitted.");
+            }
+
+            // Reuse the existing commitment form ID
+            $commitment_id = $commitment_frm['commitment_id'];
+
+            // Update the last saved date
+            $sql = "UPDATE dbCommitment
+                    SET createdAt = CURRENT_DATE
+                    WHERE commitment_id = ?";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param($stmt, "s", $commitment_id);
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+
+        } else {
+            // Create a new draft commitment form
+            $commitment_id = bin2hex(random_bytes(16));
+
+            $sql = "INSERT INTO dbCommitment
+                    (commitment_id, cohort_id, cycle_id, savedAt)
+                    VALUES (?, ?, ?, CURRENT_DATE)";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param(
+                $stmt,
+                "sss",
+                $commitment_id,
+                $cohort_id,
+                $cycle_id
+            );
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+
+        // Save every answer, including empty answers
+        foreach ($answers as $number => $answer) {
+            $number = (int) $number;
+
+            // Convert the answer to a string
+            if (is_array($answer)) {
+                $answer = implode(", ", $answer);
+            }
+
+            $answer = trim((string) $answer);
+
+            // Retrieve the original question
+            $question = getQuestion('samplecommitment', $number);
+
+            if (!$question) {
+                throw new Exception("Question not found: " . $number);
+            }
+            if ($question['type'] === 'file') continue;
+            // Check whether this answer already exists
+            $sql = "SELECT number
+                    FROM dbQuestions
+                    WHERE application_id = ? AND number = ?";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param($stmt, "si", $id, $number);
+            mysqli_stmt_execute($stmt);
+
+            $result = mysqli_stmt_get_result($stmt);
+            $existing_answer = mysqli_fetch_assoc($result);
+            mysqli_stmt_close($stmt);
+
+            if ($existing_answer) {
+                // Update the existing answer
+                // Do not change the committee's comment
+                $sql = "UPDATE dbQuestions
+                        SET answer = ?
+                        WHERE application_id = ? AND number = ?";
+
+                $stmt = mysqli_prepare($con, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "ssi",
+                    $answer,
+                    $commitment_id,
+                    $number
+                );
+
+            } else {
+                // Insert an answer that has not been saved before
+                $sql = "INSERT INTO dbQuestions
+                        (number, application_id, answer, question, type)
+                        VALUES (?, ?, ?, ?, ?)";
+
+                $stmt = mysqli_prepare($con, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "issss",
+                    $number,
+                    $commitment_id,
+                    $answer,
+                    $question['question'],
+                    $question['type']
+                );
+            }
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+
+        save_uploaded_files($con, $commitment_id, $files, $new_files, $old_files, 'samplecommitment');
+
+        // Commit all changes together
+        mysqli_commit($con);
+        mysqli_close($con);
+
+        return true;
+
+    } catch (Throwable $e) {
+        // Undo changes if anything fails
+        mysqli_rollback($con);
+        mysqli_close($con);
+
+        error_log("Draft save failed: " . $e->getMessage());
+
+        return false;
+    }
+}
+function submit_saved_commitment($commitment_id) {
+    $con = connect();
+
+    $sql = "UPDATE dbCommitment
+            SET submittedDate = CURRENT_DATE, commitmentStatus = 'submitted'
+            WHERE commitment_id = ?
+            AND submittedDate IS NULL";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $commitment_id);
+
+    $success = mysqli_stmt_execute($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $success;
 }
 
 // Validates and stores one upload. Returns the stored filename, or null if no file was chosen.

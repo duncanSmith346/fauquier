@@ -84,25 +84,25 @@ $success = NULL;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Admin removes an assigned reviewer
-if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
+    if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
 
-    if (
-        !isset($_POST['csrf_token']) ||
-        !is_string($_POST['csrf_token']) ||
-        !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
-    ) {
-        http_response_code(403);
-        exit("Invalid security token.");
-    }
-        $application_id = $_POST['application_id'];
-        $reviewer_id = $_POST['remove_reviewer'];
-
-        if (!remove_application_reviewer($application_id, $reviewer_id)) {
-            $error = "Unable to remove reviewer.";
-        } else {
-            header("Location: Application.php?id=" . urlencode($application_id));
-            exit;
+        if (
+            !isset($_POST['csrf_token']) ||
+            !is_string($_POST['csrf_token']) ||
+            !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
+        ) {
+            http_response_code(403);
+            exit("Invalid security token.");
         }
+            $application_id = $_POST['application_id'];
+            $reviewer_id = $_POST['remove_reviewer'];
+
+            if (!remove_application_reviewer($application_id, $reviewer_id)) {
+                $error = "Unable to remove reviewer.";
+            } else {
+                header("Location: Application.php?id=" . urlencode($application_id));
+                exit;
+            }
     }
 
     $files = get_uploaded_files();
@@ -143,9 +143,9 @@ if ($admin && isset($_POST['remove_reviewer'], $_POST['application_id'])) {
             && submit_saved_draft($existing_application['id'])) {
             header("Location: Application.php?submitted=1");
             exit;
-    } else {
-        $error = "Unable to submit application.";
-    }
+        } else {
+            $error = "Unable to submit application.";
+        }
     } else {
         // Read the submitted form fields.
             if ($applicant) {
