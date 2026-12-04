@@ -69,55 +69,122 @@ if ($cohort && !$admin) {
     $questions = getQuestions('samplecommitment');
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $files = get_uploaded_files();
+        $files = [];
         if ($existing_commitment) {
             $error = 'You have already submitted a commitment form for this cycle.';
         } else {
             $answers = $_POST['answers'] ?? [];
-            if (!is_array($answers) || empty($answers)) {
-                $error = 'Please complete the commitment form.';
-            } elseif (missing_required_file($files, [])) {
-                $error = "Please upload all required files.";
-            } else {
-                $valid = true;
-                foreach ($answers as $answer) {
-                    if (is_array($answer)) {
-                        $filled = array_filter($answer, static function ($value) {
-                            return is_scalar($value) && trim((string) $value) !== '';
-                        });
-                        if (count($filled) === 0) {
-                            $valid = false;
-                            break;
-                        }
-                    } elseif (!is_scalar($answer) || trim((string) $answer) === '') {
+            if (!is_array($answers)) {
+                $answers = [];
+            }
+
+            // Collect uploaded files.
+            foreach ($_FILES['files']['name'] ?? [] as $number => $name) {
+                $files[(int) $number] = [
+                    'name' => $name,
+                    'tmp_name' => $_FILES['files']['tmp_name'][$number],
+                    'error' => $_FILES['files']['error'][$number],
+                    'size' => $_FILES['files']['size'][$number]
+                ];
+            }
+
+            // Validate every question.
+            $valid = !empty($questions);
+            $validated_answers = [];
+            $validated_files = [];
+
+            foreach ($questions as $question) {
+                $number = (int) $question['number'];
+                $type = $question['type'];
+
+                if ($type === 'file') {
+
+                    if (!isset($files[$number]) ||
+                        $files[$number]['error'] !== UPLOAD_ERR_OK) {
                         $valid = false;
                         break;
                     }
-                }
 
-                if (!$valid) {
-                    $error = 'Please answer every question.';
-                } elseif (!function_exists('submit_commitment_with_answers')) {
-                    $error = 'Commitment submission is not configured yet.';
+                    $validated_files[$number] = $files[$number];
+
+                } else if ($type === 'link') {
+                    continue;
                 } else {
-                    $commitment_id = bin2hex(random_bytes(16));
-                    $success = submit_commitment_with_answers(
-                        $commitment_id,
-                        $_SESSION['_id'],
-                        $cycle_id,
-                        $answers,
-                        $files
-                    );
-                    if ($success) {
-                        header('Location: Commitment.php?submitted=1');
-                        exit;
+
+                    $answer = $answers[$number] ?? '';
+
+                    if ($type === 'checkbox') {
+
+                        if (!is_array($answer)) {
+                            $valid = false;
+                            break;
+                        }
+
+                        $answer = array_filter(
+                            $answer,
+                            static function ($value) {
+                                return is_string($value)
+                                    && trim($value) !== '';
+                            }
+                        );
+
+                        if (empty($answer)) {
+                            $valid = false;
+                            break;
+                        }
+
+                    } elseif (!is_string($answer) ||
+                            trim($answer) === '') {
+                        $valid = false;
+                        break;
                     }
-                    $error = 'Unable to submit commitment form.';
+
+                    // Verify selected answers.
+                    if ($type === 'checkbox' ||
+                        $type === 'multipleChoice' ||
+                        $type === 'onboardingDateTime') {
+
+                        $allowed = [];
+
+                        foreach (getAnswers($number, 'samplecommitment') as $option) {
+                            $allowed[] = $option['answer'];
+                        }
+
+                        foreach ((array) $answer as $value) {
+                            if (!in_array($value, $allowed, true)) {
+                                $valid = false;
+                                break 2;
+                            }
+                        }
+                    }
+
+                    $validated_answers[$number] = $answer;
                 }
+            }
+
+            if (!$valid) {
+                $error = 'Please answer every question.';
+            } elseif (!function_exists('submit_commitment_with_answers')) {
+                $error = 'Commitment submission is not configured yet.';
+            } else {
+                $commitment_id = bin2hex(random_bytes(16));
+                $success = submit_commitment_with_answers(
+                    $commitment_id,
+                    $_SESSION['_id'],
+                    $cycle_id,
+                    $validated_answers,
+                    $files
+                );
+                if ($success) {
+                    header('Location: Commitment.php?submitted=1');
+                    exit;
+                }
+                $error = 'Unable to submit commitment form.';
             }
         }
     }
 }
+
 
 if ($admin) {
     $id = $_GET['id'] ?? null;

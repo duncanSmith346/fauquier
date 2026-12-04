@@ -1138,11 +1138,11 @@ function submit_commitment_with_answers($commitment_id, $person_id, $cycle_id, $
 
         // Find this person's cohort record for the current cycle.
         $sql = "SELECT id FROM dbCohort
-                WHERE person_id = ? AND Cycle_id = ?
+                WHERE person_id = ? 
                 LIMIT 1";
 
         $stmt = mysqli_prepare($con, $sql);
-        mysqli_stmt_bind_param($stmt, "ss", $person_id, $cycle_id);
+        mysqli_stmt_bind_param($stmt, "s", $person_id);
         mysqli_stmt_execute($stmt);
 
         $result = mysqli_stmt_get_result($stmt);
