@@ -26,7 +26,7 @@
     require_once('database/dbPersons.php');
     require_once('database/dbQuestions.php');
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $success = removeCM($_POST['id']);
+        if (isset($_POST['id'])) $success = removeCM($_POST['id']);
     }
 ?>
 <!DOCTYPE html>

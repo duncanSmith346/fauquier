@@ -10,3 +10,5 @@ src/
 phpunit.xml
 *.xlsx
 fileuploads/
+test-results/
+playwright.config.js
