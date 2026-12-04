@@ -137,18 +137,98 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Read the submitted form fields.
             if ($applicant) {
                 $answers = $_POST['answers'] ?? [];
+                $files = [];
 
-                // Make sure the applicant answered the questions.
-                if (!is_array($answers) || empty($answers)) {
-                    $error = "Please complete the scholarship.";
+                if (!is_array($answers)) {
+                    $answers = [];
+                }
 
-                } elseif (count(array_filter($answers, function ($answer) {
-                    return is_string($answer) && trim($answer) !== '';
-                })) !== count($answers)) {
-                    $error = "Please answer every question.";
+                // Collect uploaded files.
+                foreach ($_FILES['files']['name'] ?? [] as $number => $name) {
+                    $files[(int) $number] = [
+                        'name' => $name,
+                        'tmp_name' => $_FILES['files']['tmp_name'][$number],
+                        'error' => $_FILES['files']['error'][$number],
+                        'size' => $_FILES['files']['size'][$number]
+                    ];
+                }
 
-                } elseif (missing_required_file($files, [])) {
-                    $error = "Please upload all required files.";
+                // Validate every question.
+                $valid = !empty($questions);
+                $validated_answers = [];
+                $validated_files = [];
+
+                foreach ($questions as $question) {
+                    $number = (int) $question['number'];
+                    $type = $question['type'];
+
+                    if ($type === 'file') {
+
+                        if (!isset($files[$number]) ||
+                            $files[$number]['error'] !== UPLOAD_ERR_OK) {
+                            $valid = false;
+                            break;
+                        }
+
+                        $validated_files[$number] = $files[$number];
+
+                    } else if ($type === 'link') {
+                        continue;
+                    } else {
+
+                        $answer = $answers[$number] ?? '';
+
+                        if ($type === 'checkbox') {
+
+                            if (!is_array($answer)) {
+                                $valid = false;
+                                break;
+                            }
+
+                            $answer = array_filter(
+                                $answer,
+                                static function ($value) {
+                                    return is_string($value)
+                                        && trim($value) !== '';
+                                }
+                            );
+
+                            if (empty($answer)) {
+                                $valid = false;
+                                break;
+                            }
+
+                        } elseif (!is_string($answer) ||
+                                trim($answer) === '') {
+                            $valid = false;
+                            break;
+                        }
+
+                        // Verify selected answers.
+                        if ($type === 'checkbox' ||
+                            $type === 'multipleChoice' ||
+                            $type === 'onboardingDateTime') {
+
+                            $allowed = [];
+
+                            foreach (getAnswers($number, 'samplescholarshi') as $option) {
+                                $allowed[] = $option['answer'];
+                            }
+
+                            foreach ((array) $answer as $value) {
+                                if (!in_array($value, $allowed, true)) {
+                                    $valid = false;
+                                    break 2;
+                                }
+                            }
+                        }
+
+                        $validated_answers[$number] = $answer;
+                    }
+                }
+
+                if (!$valid) {
+                    $error = 'Please complete every question and required file upload.';
                 } else {
                     // Create a unique ID for this application.
                     $scholarship_id = bin2hex(random_bytes(16));
