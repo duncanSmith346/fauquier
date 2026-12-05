@@ -81,9 +81,45 @@ if ($cohort && !$admin) {
     $success = NULL;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $files = get_uploaded_files();
-        if ($existing_commitment) {
-            $error = 'You have already submitted a commitment form for this cycle.';
-        } else {
+
+        if (($_POST['action'] ?? '') === 'save') {
+            $answers = $_POST['answers'] ?? [];
+
+            $success = save_draft_commitment(
+                $_SESSION['_id'],
+                $cycle_id,
+                $answers,
+                $files
+            );
+
+            if ($success) {
+                header("Location: Commitment.php?saved=1");
+                exit;
+            } else {
+                $error = "Unable to save commitment form.";
+            }
+        }
+
+        if (($_POST['action'] ?? '') === 'save') {
+        // Save was already handled above.
+        } elseif ($existing_commitment && $existing_commitment['submittedDate'] !== null) {
+            $error = "You have already submitted an commitment form for this cycle.";
+        }
+        elseif ($existing_commitment && $existing_commitment['submittedDate'] === null) {
+            $answers = $_POST['answers'] ?? [];
+
+            if (missing_required_file($files, $saved_answers)) {
+                $error = "Please upload all required files.";
+            } elseif(save_draft_commitment($_SESSION['_id'], $cycle_id, $answers,$files)
+                && submit_saved_commitment($existing_commitment['commitment_id'])) {
+                header("Location: Commitment.php?submitted=1");
+                exit;
+            } 
+            else {
+                $error = "Unable to submit commitment form.";
+            }
+        }
+        else {
             $answers = $_POST['answers'] ?? [];
             if (!is_array($answers) || empty($answers)) {
                 $error = 'Please complete the commitment form.';
@@ -100,59 +136,35 @@ if ($cohort && !$admin) {
                             $valid = false;
                             break;
                         }
-
-                    } elseif (!is_string($answer) ||
-                            trim($answer) === '') {
+                    } elseif (!is_scalar($answer) || trim((string) $answer) === '') {
                         $valid = false;
                         break;
                     }
+                }
 
-                    // Verify selected answers.
-                    if ($type === 'checkbox' ||
-                        $type === 'multipleChoice' ||
-                        $type === 'onboardingDateTime') {
-
-                        $allowed = [];
-
-                        foreach (getAnswers($number, 'samplecommitment') as $option) {
-                            $allowed[] = $option['answer'];
-                        }
-
-                        foreach ((array) $answer as $value) {
-                            if (!in_array($value, $allowed, true)) {
-                                $valid = false;
-                                break 2;
-                            }
-                        }
+                if (!$valid) {
+                    $error = 'Please answer every question.';
+                } elseif (!function_exists('submit_commitment_with_answers')) {
+                    $error = 'Commitment submission is not configured yet.';
+                } else {
+                    $commitment_id = bin2hex(random_bytes(16));
+                    $success = submit_commitment_with_answers(
+                        $commitment_id,
+                        $_SESSION['_id'],
+                        $cycle_id,
+                        $answers,
+                        $files
+                    );
+                    if ($success) {
+                        header('Location: Commitment.php?submitted=1');
+                        exit;
                     }
-
-                    $validated_answers[$number] = $answer;
+                    $error = 'Unable to submit commitment form.';
                 }
-            }
-
-            if (!$valid) {
-                $error = 'Please answer every question.';
-            } elseif (!function_exists('submit_commitment_with_answers')) {
-                $error = 'Commitment submission is not configured yet.';
-            } else {
-                $commitment_id = bin2hex(random_bytes(16));
-                $success = submit_commitment_with_answers(
-                    $commitment_id,
-                    $_SESSION['_id'],
-                    $cycle_id,
-                    $validated_answers,
-                    $files
-                );
-                if ($success) {
-                    header('Location: Commitment.php?submitted=1');
-                    exit;
-                }
-                $error = 'Unable to submit commitment form.';
             }
         }
     }
 }
-
 
 if ($admin) {
     $id = $_GET['id'] ?? null;
@@ -189,9 +201,9 @@ if ($admin) {
     }
 }
 
-function commitment_escape($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-}
+    function commitment_escape($value) {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -244,7 +256,12 @@ function commitment_escape($value) {
                         <label for="question_<?= $number ?>"><?= commitment_escape($question['question']) ?></label>
 
                         <?php if ($question['type'] === 'textarea'): ?>
-                            <textarea id="question_<?= $number ?>" name="answers[<?= $number ?>]" rows="4" required><?= commitment_escape($saved_answers[$question['number']] ?? []) ?></textarea>
+                            <textarea 
+                                id="question_<?= $number ?>" 
+                                name="answers[<?= $number ?>]" 
+                                rows="4" required>
+                                <?= commitment_escape($saved_answers[$question['number']] ?? '') ?>
+                            </textarea>
                         
                         <?php elseif ($question['type'] === 'checkbox'): ?>
                         <?php $options = getAnswers($number, 'samplecommitment'); ?>
