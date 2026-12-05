@@ -2,9 +2,10 @@ vendor/
 composer.json
 composer.lock
 node_modules/
-package.json
-package-lock.json
 old_tests/
 tests/
-
+test-results/
+src/
 phpunit.xml
+package-lock.json
+package.json

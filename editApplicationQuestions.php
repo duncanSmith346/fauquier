@@ -76,7 +76,7 @@
                                 <?php if ($question['type'] === 'link'): ?>
                                 <button type='submit' name='number' value='<?php echo $question['number']; ?>'>Swap Answer</button>
                                 <?php else: ?>
-                                <button type='submit' name='number' value='<?php echo $question['number']; ?>'>Add Answers</button>
+                                <button type='submit' name='number' value='<?php echo $question['number']; ?>'>Add Choices</button>
                                 <?php endif; ?>
                             </form>
                         <?php endif; ?>
