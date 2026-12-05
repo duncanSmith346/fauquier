@@ -411,8 +411,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 id="question_<?php echo $question['number']; ?>"
                                 name="answers[<?php echo $question['number']; ?>]"
                                 rows="4"
-                                required
-                            ><?php echo htmlspecialchars($saved_answers[$question['number']] ?? ''); ?></textarea>
+                                required><?php echo htmlspecialchars($saved_answers[$question['number']] ?? ''); ?></textarea>
 
                         <?php elseif($question['type'] === 'checkbox'): 
                             $ans = getAnswers($question['number'],'sampleapplicatio');

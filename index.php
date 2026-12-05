@@ -355,6 +355,8 @@
                                                 <?= $result['onboarding_completed_at'] !== NULL ? 'Finished' : 'Unfinished' ?>
                                             </button>
                                         </form>
+                                    <?php elseif ($result['onboarding_form_id'] !== NULL && $result['onboarding_completed_at'] === NULL): ?>
+                                        Unfinished
                                     <?php else: ?>
                                          Not Submitted
                                     <?php endif; ?>

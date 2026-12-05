@@ -71,7 +71,7 @@ else $scholarship = NULL;
                 </p>
                 <p>
                     Scholarship:
-                    <?php if ($scholarship): ?>
+                    <?php if ($scholarship && $scholarship['submittedDate'] !== NULL): ?>
                         <a href="Scholarship.php?id=<?= urlencode($scholarship['scholarship_id']) ?>">
                             View Scholarship
                         </a>
@@ -81,7 +81,7 @@ else $scholarship = NULL;
                 </p>
                 <p>
                     Commitment:
-                    <?php if ($commitment): ?>
+                    <?php if ($commitment && $commitment['submittedDate'] !== NULL): ?>
                         <a href="Commitment.php?id=<?= urlencode($commitment['commitment_id']) ?>">
                             View Commitment
                         </a>
@@ -108,7 +108,7 @@ else $scholarship = NULL;
                 <p>
                     <?= htmlspecialchars($label) ?>:
 
-                    <?php if ($form): ?>
+                    <?php if ($form && $form['submittedDate'] !== NULL): ?>
 
                         <a href="CohortForm.php?type=<?= urlencode($form_type) ?>&id=<?= urlencode($person_id) ?>">
                             Finished

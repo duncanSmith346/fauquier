@@ -1323,7 +1323,7 @@ function save_draft_commitment($person_id, $cycle_id, $answers, $files) {
 
         $cohort_id = $cohort['id'];
 
-        // Check whether the applicant already has an application
+        // Check whether the commitment form already exists
         $sql = "SELECT commitment_id, submittedDate
                 FROM dbCommitment
                 WHERE cohort_id = ? AND cycle_id = ?
@@ -1408,7 +1408,7 @@ function save_draft_commitment($person_id, $cycle_id, $answers, $files) {
                     WHERE application_id = ? AND number = ?";
 
             $stmt = mysqli_prepare($con, $sql);
-            mysqli_stmt_bind_param($stmt, "si", $id, $number);
+            mysqli_stmt_bind_param($stmt, "si", $commitment_id, $number);
             mysqli_stmt_execute($stmt);
 
             $result = mysqli_stmt_get_result($stmt);
@@ -1753,6 +1753,238 @@ function submit_cohort_form($form_id, $person_id, $cycle_id,
         die("Cohort form submission failed: " . $e->getMessage());
         return false;
     }
+}
+function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $appointment_id = null) {
+    require_once(__DIR__ . '/dbQuestions.php');
+    $con = connect();
+    mysqli_begin_transaction($con);
+    $new_files = [];
+    $old_files = [];
+
+    try {
+        // Verify the form type.
+        if (!in_array($form_type, [
+            'sampleallergy',
+            'sampleemergencycontact',
+            'sampleselfassessment',
+            'sampleonboardingappointment'
+        ], true)) {
+            throw new Exception("Invalid form type.");
+        }
+
+        //get cohort record
+        $sql = "SELECT id
+                FROM dbCohort
+                WHERE person_id = ?
+                AND Cycle_id = ?";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "ss", $person_id, $cycle_id);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        $cohort = mysqli_fetch_assoc($result);
+        mysqli_stmt_close($stmt);
+
+        if (!$cohort) {
+            throw new Exception("No cohort found.");
+        }
+
+        $cohort_id = $cohort['id'];
+
+        // Check whether the form already exists
+        $sql = "SELECT form_id, submittedDate
+                FROM dbCohortForms
+                WHERE cohort_id = ? AND form_type = ? AND cycle_id = ?
+                FOR UPDATE";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "sss", $cohort_id, $form_type, $cycle_id);
+        mysqli_stmt_execute($stmt);
+
+        $result = mysqli_stmt_get_result($stmt);
+        $form = mysqli_fetch_assoc($result);
+        mysqli_stmt_close($stmt);
+        
+        if ($form) {
+            // Prevent changes after final submission
+            if ($form['submittedDate'] !== null) {
+                throw new Exception("Form already submitted.");
+            }
+
+            // Reuse the existing form ID
+            $form_id = $form['form_id'];
+
+            // Update the last saved date
+            $sql = "UPDATE dbCohortForms
+                    SET createdAt = CURRENT_DATE
+                    WHERE form_id = ?";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param($stmt, "s", $form_id);
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+        else {
+            // Create a new draft commitment form
+            $form_id = bin2hex(random_bytes(16));
+
+            $sql = "INSERT INTO dbCohortForms
+                    (form_id, cohort_id, form_type, cycle_id, savedAt)
+                    VALUES (?, ?, ?, ?, CURRENT_DATE)";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param(
+                $stmt,
+                "ssss",
+                $form_id, $cohort_id, $form_type, $cycle_id
+            );
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+            
+        }
+        
+        // Track how many appointment times are selected.
+        $appointmentCount = 0;
+
+        // Save every answer, including empty answers
+        foreach ($answers as $number => $answer) {
+            $number = (int) $number;
+
+            // Convert the answer to a string
+            if (is_array($answer)) {
+                $answer = implode(", ", $answer);
+            }
+
+            $answer = trim((string) $answer);
+
+            // Retrieve the original question
+            $question = getQuestion($form_type, $number);
+
+            if (!$question) {
+                throw new Exception("Question not found: " . $number);
+            }
+
+            if ($form_type === 'sampleonboardingappointment' && $question['type'] === 'onboardingDateTime') 
+            {
+                if ($answer === '') {
+                    throw new Exception("Please select an appointment time.");
+                }
+
+               // require_once('dbQuestions.php');
+
+                if (!claimOnboardingTime($con, $number, $answer)) {
+                    throw new Exception(
+                        "That appointment time is no longer available."
+                    );
+                }
+                $appointmentCount++;
+            }
+
+            if ($question['type'] === 'file') continue;
+            // Check whether this answer already exists
+            $sql = "SELECT number
+                    FROM dbQuestions
+                    WHERE application_id = ? AND number = ?";
+
+            $stmt = mysqli_prepare($con, $sql);
+            mysqli_stmt_bind_param($stmt, "si", $form_id, $number);
+            mysqli_stmt_execute($stmt);
+
+            $result = mysqli_stmt_get_result($stmt);
+            $existing_answer = mysqli_fetch_assoc($result);
+            mysqli_stmt_close($stmt);
+
+            if ($existing_answer) {
+                // Update the existing answer
+                // Do not change the committee's comment
+                $sql = "UPDATE dbQuestions
+                        SET answer = ?
+                        WHERE application_id = ? AND number = ?";
+
+                $stmt = mysqli_prepare($con, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "ssi",
+                    $answer,
+                    $form_id,
+                    $number
+                );
+
+            } else {
+                // Insert an answer that has not been saved before
+                $sql = "INSERT INTO dbQuestions
+                        (number, application_id, answer, question, type)
+                        VALUES (?, ?, ?, ?, ?)";
+
+                $stmt = mysqli_prepare($con, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "issss",
+                    $number,
+                    $form_id,
+                    $answer,
+                    $question['question'],
+                    $question['type']
+                );
+            }
+
+            if (!mysqli_stmt_execute($stmt)) {
+                throw new Exception(mysqli_stmt_error($stmt));
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+        // Onboarding forms must reserve exactly one appointment.
+        if ($form_type === 'sampleonboardingappointment' && $appointmentCount !== 1) 
+        {
+            throw new Exception(
+               "You must select exactly one onboarding appointment."
+            );
+        }
+        
+        save_uploaded_files($con, $form_id, $files, $new_files, $old_files, $form_type);
+
+        // Commit all changes together
+        mysqli_commit($con);
+        mysqli_close($con);
+
+        return true;
+    }
+    catch (Throwable $e) {
+        // Undo changes if anything fails
+        mysqli_rollback($con);
+        mysqli_close($con);
+
+        error_log("Draft save failed: " . $e->getMessage());
+        die("Draft save failed: " . $e->getMessage());
+        return false;
+    }
+}
+function submit_saved_form($form_id) {
+    $con = connect();
+
+    $sql = "UPDATE dbCohortForms
+            SET submittedDate = CURRENT_DATE
+            WHERE form_id = ?
+            AND submittedDate IS NULL";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $form_id);
+
+    $success = mysqli_stmt_execute($stmt);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $success;
 }
 
 function create_onboarding_appointment($cycle_id, $meetingAt) {
