@@ -1011,6 +1011,47 @@ function Admin_list($page) {
     return $answers;
 }
 
+function Admin_list_Year($page, $year) {
+    $con = connect();
+
+    $sql = "SELECT CONCAT(dbPersons.first_name, ' ', dbPersons.last_name) AS fullname, 
+            dbApplication.id AS appid, 
+            dbPersons.type AS person_type,
+            dbPersons.id AS person_id,
+            dbCommitment.commitment_id AS commitment, 
+            dbCommitment.submittedDate,
+            dbApplication.submittedAt,
+            dbApplication.decisionStatus AS decisionStatus,
+            dbApplication.reviewStatus AS reviewStatus,
+            dbApplication.paymentStatus AS applicationFee,
+            dbCommitment.tuitionStatus AS tuition,
+            dbCohortForms.form_id AS onboarding_form_id,
+            dbCohortForms.completedAt AS onboarding_completed_at
+            FROM dbPersons
+            LEFT JOIN dbApplication ON dbApplication.applicant_id=dbPersons.id
+            LEFT JOIN dbCohort ON dbCohort.person_id=dbPersons.id
+            LEFT JOIN dbCommitment ON dbCohort.id=dbCommitment.cohort_id
+            LEFT JOIN dbCohortForms
+                ON dbCohortForms.cohort_id = dbCohort.id
+                AND dbCohortForms.form_type = 'sampleonboardingappointment'
+            INNER JOIN dbCohortYear ON dbApplication.cycle_id=dbCohortYear.id AND dbCohortYear.year = ?
+            WHERE dbPersons.type='applicant' OR dbPersons.type='cohort' 
+            LIMIT 10 OFFSET ?";
+    
+    $stmt = mysqli_prepare($con, $sql);
+    $lines = 10 * $page;
+    mysqli_stmt_bind_param($stmt, "si", $year, $lines);
+
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $answers = mysqli_fetch_all($result, MYSQLI_ASSOC);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+    return $answers;
+}
+
 function get_count_admin_list() {
     $con = connect();
 
@@ -1022,6 +1063,30 @@ function get_count_admin_list() {
             WHERE dbPersons.type='applicant' OR dbPersons.type='cohort'";
     
     $stmt = mysqli_prepare($con, $sql);
+
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $number = mysqli_fetch_assoc($result);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+    return $number;
+}
+
+function get_count_admin_list_Year($year) {
+    $con = connect();
+
+    $sql = "SELECT count(dbPersons.id)
+            FROM dbPersons
+            LEFT JOIN dbApplication ON dbApplication.applicant_id=dbPersons.id
+            LEFT JOIN dbCohort ON dbCohort.person_id=dbPersons.id
+            LEFT JOIN dbCommitment ON dbCohort.id=dbCommitment.cohort_id
+            INNER JOIN dbCohortYear ON dbApplication.cycle_id=dbCohortYear.id AND dbCohortYear.year = ?
+            WHERE dbPersons.type='applicant' OR dbPersons.type='cohort'";
+    
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $year);
 
     mysqli_stmt_execute($stmt);
 
@@ -1989,7 +2054,7 @@ function addCohortYear($year, $opendate, $deadline, $id) {
 
     mysqli_stmt_bind_param(
         $stmt,
-        "isss",
+        "ssss",
         $year,
         $opendate,
         $deadline,
@@ -2009,8 +2074,8 @@ function checkYearOverlap($open, $close, $id) {
 
     $sql = "SELECT *
         FROM dbCohortYear
-        WHERE id != ? AND applicationOpen < ? 
-        AND applicationDeadline > ?";
+        WHERE id != ? AND applicationOpen <= ? 
+        AND applicationDeadline >= ?";
 
     $stmt = mysqli_prepare($con, $sql);
     mysqli_stmt_bind_param($stmt, "sss", $id, $close, $open);
@@ -2032,6 +2097,25 @@ function getCurrentCohortYear() {
         WHERE CURRENT_DATE BETWEEN applicationOpen AND applicationDeadline";
 
     $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_execute($stmt);
+
+    $results = mysqli_stmt_get_result($stmt);
+    $result = mysqli_fetch_assoc($results);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+    return $result;
+}
+
+function checkNameOverlap ($year, $id) {
+    $con = connect();
+
+    $sql = "SELECT *
+        FROM dbCohortYear
+        WHERE id != ? AND year = ?";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "ss", $id, $year);
     mysqli_stmt_execute($stmt);
 
     $results = mysqli_stmt_get_result($stmt);

@@ -1182,6 +1182,8 @@ div.paging {
     align-items: center;
     padding: .5rem;
     position: relative;
+    flex-direction: row;
+    flex-wrap: wrap;
 }
 
 .payment-icon {
@@ -1201,4 +1203,20 @@ div.paging {
 
 .payment-toggle:hover {
     text-decoration: underline;
+}
+
+div.filters {
+    display: flex;
+    flex-direction: row;
+    justify-content: left;
+    width: 100%;
+    margin: .25rem;
+}
+
+select.select_filter {
+    width: 15%;
+}
+
+button.filter_submit {
+    width: 15%;
 }

@@ -36,6 +36,7 @@
         }
         if ($applicationDeadline < $applicationOpen) $valid = false;
         if (checkYearOverlap($applicationOpen, $applicationDeadline, $id) !== NULL) $valid = false;
+        if (checkNameOverlap($year, $id) !== NULL) $valid = false;
         if ($valid) {
             $success = addCohortYear($year, $applicationOpen, $applicationDeadline, $id);
             if ($success) {

@@ -12,3 +12,4 @@ phpunit.xml
 fileuploads/
 test-results/
 playwright.config.js
+.phpunit.result.cache

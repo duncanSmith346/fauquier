@@ -216,7 +216,27 @@
                         <a href="logout.php" class="navigation_button">Log out</a>
                     </div>
                     <div class='application_list'>
-                        <?php $results = admin_list($page);?>
+
+                        <?php 
+                            if (isset($_GET['year']) && $_GET['year'] !== 'nofilter') $results = Admin_list_Year($page, $_GET['year']);
+                            else $results = Admin_list($page);
+                            $years = getCohortYears();
+                        ?>
+                        
+                        <form>
+                            <div class='filters'>
+                                <label for='year'>Cohort Year:
+                                    <select id='year' name='year' class='select_filter'>
+                                        <option value='nofilter'>no filter</option>
+                                        <?php foreach ($years as $year): ?>
+                                        <option value='<?php echo $year['year']; ?>'><?php echo $year['year']; ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </label>
+                                <button type='submit' class='filter_submit'>Update Filters</button>
+                            </div>
+                        </form>
+                        
                         <table class='admin_applicatin_table'>
                             <tr class='admin_applicatin_table'>
                                 <th class='admin_applicatin_table'>Applicant</th>
@@ -351,16 +371,18 @@
                         </table>
                         <div class='paging'>
                             <form action="index.php">
-                                <?php  $count = get_count_admin_list()["count(dbPersons.id)"]/10;
-                                $i = 0;
-                                while ($i < $count): 
-                                    $n = $i +1;
-                                    ?>
-                                <button class='dashboardPaging' type='submit' name='page' value='<?php echo $i;?>'><?php echo $n;?></button>
+                                <?php
+                                    if (isset($_GET['year']) && $_GET['year'] !== 'nofilter') $count = get_count_admin_list_Year($_GET['year'])["count(dbPersons.id)"]/10;
+                                    else $count = get_count_admin_list()["count(dbPersons.id)"]/10;
+                                    $i = 0;
+                                    while ($i < $count): 
+                                        $n = $i +1;
+                                        ?>
+                                    <button class='dashboardPaging' type='submit' name='page' value='<?php echo $i;?>'><?php echo $n;?></button>
 
-                                <?php 
-                                $i = $i + 1; 
-                                endwhile;
+                                    <?php 
+                                    $i = $i + 1; 
+                                    endwhile;
                                 ?>
                             </form>
                         </div>             
