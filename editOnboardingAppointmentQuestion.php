@@ -84,7 +84,7 @@
                         </ul>
                         <form action="addAnswer.php" Method='GET'>
                             <input type='hidden' name='form' value='sampleonboardingappointment'/>
-                            <button type='submit' name='number' value='<?php echo $question['number']; ?>'>Add Answers</button>
+                            <button type='submit' name='number' value='<?php echo $question['number']; ?>'>Add Choices</button>
                         </form>
                         <?php endif; ?>
                         <form action="removeQuestion.php" Method='GET'>

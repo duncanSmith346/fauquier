@@ -2,13 +2,12 @@ vendor/
 composer.json
 composer.lock
 node_modules/
-package.json
-package-lock.json
 old_tests/
 tests/
+test-results/
 src/
 phpunit.xml
-*.xlsx
-fileuploads/
-test-results/
 playwright.config.js
+package.json
+package-lock.json
+node_modules/.package-lock.json

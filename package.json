@@ -1,0 +1,32 @@
+{
+  "name": "fauquier",
+  "version": "1.0.0",
+  "description": "This project is forked from [Gwyneth's Gift Volunteer Management System](https://github.com/lk-umw-cpsc/gwyneth) (VMS).",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/duncanSmith346/fauquier.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/duncanSmith346/fauquier/issues"
+  },
+  "homepage": "https://github.com/duncanSmith346/fauquier#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2",
+    "playwright-core": "^1.65.2"
+  }
+}

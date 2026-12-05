@@ -57,7 +57,7 @@
                     <input type="text" id="name" name="name" required/>
                     <label for="maxScore">Max Score:</label>
                     <input type='number' id='maxScore' name='maxScore' min='2' required/>
-                    <label for='weight'>Weight:</label>
+                    <label for='weight'>Weight %:</label>
                     <input type='number' id='weight' name='weight' min='1' required/>
                     <button type='submit'>Add Score Category</button>
                 </form>

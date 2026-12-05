@@ -68,67 +68,35 @@ if ($cohort && !$admin) {
     $existing_commitment = get_applicant_commitment($_SESSION['_id'], $cycle_id);
     $questions = getQuestions('samplecommitment');
 
+    $saved_answers = [];
+    if ($existing_commitment && $existing_commitment['submittedDate'] === null) {
+
+        $saved_questions = getQuestions($existing_commitment['commitment_id']);
+
+        foreach ($saved_questions as $question) {
+            $saved_answers[$question['number']] = $question['answer'];
+        }
+    }
+
+    $success = NULL;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $files = [];
+        $files = get_uploaded_files();
         if ($existing_commitment) {
             $error = 'You have already submitted a commitment form for this cycle.';
         } else {
             $answers = $_POST['answers'] ?? [];
-            if (!is_array($answers)) {
-                $answers = [];
-            }
-
-            // Collect uploaded files.
-            foreach ($_FILES['files']['name'] ?? [] as $number => $name) {
-                $files[(int) $number] = [
-                    'name' => $name,
-                    'tmp_name' => $_FILES['files']['tmp_name'][$number],
-                    'error' => $_FILES['files']['error'][$number],
-                    'size' => $_FILES['files']['size'][$number]
-                ];
-            }
-
-            // Validate every question.
-            $valid = !empty($questions);
-            $validated_answers = [];
-            $validated_files = [];
-
-            foreach ($questions as $question) {
-                $number = (int) $question['number'];
-                $type = $question['type'];
-
-                if ($type === 'file') {
-
-                    if (!isset($files[$number]) ||
-                        $files[$number]['error'] !== UPLOAD_ERR_OK) {
-                        $valid = false;
-                        break;
-                    }
-
-                    $validated_files[$number] = $files[$number];
-
-                } else if ($type === 'link') {
-                    continue;
-                } else {
-
-                    $answer = $answers[$number] ?? '';
-
-                    if ($type === 'checkbox') {
-
-                        if (!is_array($answer)) {
-                            $valid = false;
-                            break;
-                        }
-
-                        $answer = array_filter(
-                            $answer,
-                            static function ($value) {
-                                return is_string($value)
-                                    && trim($value) !== '';
-                            }
-                        );
-
-                        if (empty($answer)) {
+            if (!is_array($answers) || empty($answers)) {
+                $error = 'Please complete the commitment form.';
+            } elseif (missing_required_file($files, [])) {
+                $error = "Please upload all required files.";
+            } else {
+                $valid = true;
+                foreach ($answers as $answer) {
+                    if (is_array($answer)) {
+                        $filled = array_filter($answer, static function ($value) {
+                            return is_scalar($value) && trim((string) $value) !== '';
+                        });
+                        if (count($filled) === 0) {
                             $valid = false;
                             break;
                         }
@@ -264,7 +232,7 @@ function commitment_escape($value) {
                 <?php elseif (!$error): ?>
                     <p>Open a submitted commitment from the admin dashboard to review it.</p>
                 <?php endif; ?>
-            <?php elseif ($existing_commitment): ?>
+            <?php elseif ($existing_commitment && $existing_commitment['submittedDate'] !== null): ?>
                 <h2 style="text-align:center;">Commitment Status</h2>
                 <br>
                 <p style="text-align:center;">Submitted</p>
@@ -275,25 +243,28 @@ function commitment_escape($value) {
                         <label for="question_<?= $number ?>"><?= commitment_escape($question['question']) ?></label>
 
                         <?php if ($question['type'] === 'textarea'): ?>
-                            <textarea id="question_<?= $number ?>" name="answers[<?= $number ?>]" rows="4" required><?= commitment_escape($answers[$number] ?? '') ?></textarea>
+                            <textarea id="question_<?= $number ?>" name="answers[<?= $number ?>]" rows="4" required><?= commitment_escape($saved_answers[$question['number']] ?? []) ?></textarea>
+                        
                         <?php elseif ($question['type'] === 'checkbox'): ?>
-                            <?php $options = getAnswers($number, 'samplecommitment'); ?>
-                            <input type="hidden" name="answers[<?= $number ?>][]" value="">
-                            <?php foreach ($options as $option): ?>
-                                <?php $value = (string) $option['answer']; ?>
-                                <div class="checkbox-pair">
-                                    <input type="checkbox" id="question_<?= $number ?>_<?= md5($value) ?>" name="answers[<?= $number ?>][]" value="<?= commitment_escape($value) ?>" <?= in_array($value, (array) ($answers[$number] ?? []), true) ? 'checked' : '' ?>>
-                                    <label class="checkbox-label" for="question_<?= $number ?>_<?= md5($value) ?>"><?= commitment_escape($value) ?></label>
-                                </div>
-                            <?php endforeach; ?>
+                        <?php $options = getAnswers($number, 'samplecommitment'); ?>
+                        <input type="hidden" name="answers[<?= $number ?>][]" value="">
+                        <?php foreach ($options as $option): ?>
+                            <?php $value = (string) $option['answer']; ?>
+                            <div class="checkbox-pair">
+                                <input type="checkbox" id="question_<?= $number ?>_<?= md5($value) ?>" name="answers[<?= $number ?>][]" value="<?= commitment_escape($value) ?>" <?= in_array($value, (array) ($saved_answers[$question['number']] ?? []), true) ? 'checked' : '' ?>>
+                                <label class="checkbox-label" for="question_<?= $number ?>_<?= md5($value) ?>"><?= commitment_escape($value) ?></label>
+                            </div>
+                        <?php endforeach; ?>
+                    
                         <?php elseif ($question['type'] === 'multipleChoice'): ?>
-                            <?php $options = getAnswers($number, 'samplecommitment'); ?>
-                            <select id="question_<?= $number ?>" name="answers[<?= $number ?>]" required>
-                                <option value="">Select an answer</option>
-                                <?php foreach ($options as $option): ?>
-                                    <option value="<?= commitment_escape($option['answer']) ?>" <?= (($answers[$number] ?? '') === $option['answer']) ? 'selected' : '' ?>><?= commitment_escape($option['answer']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                        <?php $options = getAnswers($question['number'], 'samplecommitment'); ?>
+                        <select id="question_<?= $question['number'] ?>" name="answers[<?= $question['number'] ?>]" required>
+                            <option value="">Select an answer</option>
+                            <?php foreach ($options as $option): ?>
+                                <option value="<?= commitment_escape($option['answer']) ?>" <?= (($saved_answers[$question['number']] ?? []) === $option['answer']) ? 'selected' : '' ?>><?= commitment_escape($option['answer']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+
                         <?php elseif ($question['type'] === 'file'): ?>
                             <input type="file"
                                 id="question_<?php echo $question['number']; ?>"
@@ -309,12 +280,35 @@ function commitment_escape($value) {
                             <?php endforeach; ?>
                         <?php else: ?>
                             <?php $type = in_array($question['type'], ['text', 'email', 'tel', 'date', 'number'], true) ? $question['type'] : 'text'; ?>
-                            <input type="<?= commitment_escape($type) ?>" id="question_<?= $number ?>" name="answers[<?= $number ?>]" value="<?= commitment_escape($answers[$number] ?? '') ?>" required>
+                            <input type="<?= commitment_escape($type) ?>" id="question_<?= $number ?>" name="answers[<?= $number ?>]" value="<?= commitment_escape($saved_answers[$question['number']] ?? '') ?>" required>
                         <?php endif; ?>
                         <br><br>
                     <?php endwhile; ?>
-                    <button class="application_buttons" type="submit">Submit Commitment Form</button>
+                    <button class="application_buttons" type="submit" name="action" value="save" formnovalidate
+                        <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
+                            style="background-color: grey; color: white;"
+                        <?php endif; ?>>
+                        Save Commitment Form
+                    </button>
+
+                    <button class="application_buttons" type="submit" name="action" value="submit">Submit Commitment Form</button>
                 </form>
+
+                <script>
+                    const form = document.querySelector('form[method="POST"]');
+                    const saveButton = form.querySelector('button[value="save"]');
+
+                    form.addEventListener('input', function () {
+                        saveButton.style.backgroundColor = '';
+                        saveButton.style.color = '';
+                    });
+
+                    form.addEventListener('change', function () {
+                        saveButton.style.backgroundColor = '';
+                        saveButton.style.color = '';
+                    });
+                </script>
+
             <?php endif; ?>
             <div class="application_returnLink">
                 <?php if ($admin && $admin_commitment && !empty($person_id)): ?>
