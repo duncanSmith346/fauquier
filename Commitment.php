@@ -201,9 +201,9 @@ if ($admin) {
     }
 }
 
-function commitment_escape($value) {
-    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-}
+    function commitment_escape($value) {
+        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+    }
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -256,7 +256,12 @@ function commitment_escape($value) {
                         <label for="question_<?= $number ?>"><?= commitment_escape($question['question']) ?></label>
 
                         <?php if ($question['type'] === 'textarea'): ?>
-                            <textarea id="question_<?= $number ?>" name="answers[<?= $number ?>]" rows="4" required><?= commitment_escape($saved_answers[$question['number']] ?? []) ?></textarea>
+                            <textarea 
+                                id="question_<?= $number ?>" 
+                                name="answers[<?= $number ?>]" 
+                                rows="4" required>
+                                <?= commitment_escape($saved_answers[$question['number']] ?? '') ?>
+                            </textarea>
                         
                         <?php elseif ($question['type'] === 'checkbox'): ?>
                         <?php $options = getAnswers($number, 'samplecommitment'); ?>
