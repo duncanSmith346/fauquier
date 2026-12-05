@@ -248,7 +248,7 @@ if (!$admin && $cohort && !$existing_form) {
 
             <?php if ($admin): ?>
 
-                <?php if ($existing_form): ?>
+                <?php if ($existing_form && $existing_form['submittedDate'] !== null): ?>
                     <p style="text-align:center;"><strong>Status:</strong> Submitted</p>
 
                     <p style="text-align:center;">

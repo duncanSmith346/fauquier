@@ -54,8 +54,9 @@
                             echo $category['category'];
                             echo ", Max Score: ";
                             echo $category['score'];
-                            echo ", Weight %: ";
+                            echo ", Weight: ";
                             echo $category['weight'];
+                            echo "%";
                         ?>
                         <form action="removeScoringCategory.php" Method='GET'>
                             <button class="removeButton" type='submit' name='category' value='<?php echo $category['category']; ?>'>Remove</button>
