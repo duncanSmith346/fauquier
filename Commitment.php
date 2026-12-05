@@ -220,6 +220,7 @@ function commitment_escape($value) {
         <img src="https://leadershipfauquier.org/wp-content/uploads/2022/09/LeadershipFauquierLogo-404x236-1.png" alt="Leadership Fauquier" class="application_header_img">
         COHORT COMMITMENT FORM
     </h2>
+    
     <main>
         <div class="application_main" style="max-width:100%;">
             <?php if ($error): ?>
