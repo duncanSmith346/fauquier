@@ -327,15 +327,15 @@
                                 </td>
                                 <!--Onboarding Status-->
                                 <td class='admin_applicatin_table'>
-                                    <?php if ($result['onboarding_form_id'] !== NULL && $result['onboarding_completed_at'] === NULL): ?>
-                                        Unfinished
-                                    <?php elseif ($result['onboarding_form_id'] !== NULL): ?>
+                                    <?php if ($result['onboarding_form_id'] !== NULL): ?>
                                         <form action="AdminOnboarding.php" Method='GET'>
                                             <input type='hidden' name='id' value="<?= $result['onboarding_form_id'] ?>"/>
                                             <button class="payment-toggle tdButton" type='submit' value="<?= $result['onboarding_form_id'] ?>">
                                                 <?= $result['onboarding_completed_at'] !== NULL ? 'Finished' : 'Unfinished' ?>
                                             </button>
                                         </form>
+                                    <?php elseif ($result['onboarding_form_id'] !== NULL && $result['onboarding_completed_at'] === NULL): ?>
+                                        Unfinished
                                     <?php else: ?>
                                          Not Submitted
                                     <?php endif; ?>

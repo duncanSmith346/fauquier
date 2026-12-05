@@ -459,12 +459,14 @@ if (!$admin && $cohort) {
                         <br><br>
 
                     <?php endforeach; ?>
-                    <button class="application_buttons" type="submit" name="action" value="save" formnovalidate
-                        <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
-                            style="background-color: grey; color: white;"
-                        <?php endif; ?>>
-                        Save <?= cohort_escape($title) ?> Form
-                    </button>
+                    <?php if($question['type'] !== 'onboardingDateTime'): ?>
+                        <button class="application_buttons" type="submit" name="action" value="save" formnovalidate
+                            <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
+                                style="background-color: grey; color: white;"
+                            <?php endif; ?>>
+                            Save <?= cohort_escape($title) ?> Form
+                        </button>
+                    <?php endif; ?>
 
                     <button class="application_buttons" type="submit" name="action" value="submit">
                         Submit <?= cohort_escape($title) ?> Form

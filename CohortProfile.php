@@ -70,7 +70,7 @@ $scholarship = get_applicant_scholarship($application['id'], $cycle_id);
                 </p>
                 <p>
                     Scholarship:
-                    <?php if ($scholarship): ?>
+                    <?php if ($scholarship && $scholarship['submittedDate'] !== NULL): ?>
                         <a href="Scholarship.php?id=<?= urlencode($scholarship['scholarship_id']) ?>">
                             View Scholarship
                         </a>
