@@ -477,6 +477,7 @@ CREATE TABLE `dbCohortForms` (
     `form_type` varchar(64) NOT NULL,
     `cycle_id` varchar(256) NOT NULL,
     `createdAt` date NOT NULL DEFAULT (CURRENT_DATE),
+    `savedAt` date DEFAULT NULL,
     `submittedDate` date DEFAULT NULL,
     `completedAt` datetime DEFAULT NULL,
     PRIMARY KEY (`form_id`),

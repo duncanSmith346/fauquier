@@ -87,13 +87,28 @@ if ($admin) {
 }
 
 // Cohort member completing a form.
-if (!$admin && $cohort && !$existing_form) {
+if (!$admin && $cohort) {
 
     $questions = mysqli_fetch_all(
         getQuestions($form_type),
         MYSQLI_ASSOC
     );
 
+    $saved_answers = [];
+    if ($existing_form && $existing_form['submittedDate'] === null) {
+        $saved_questions = getQuestions($existing_form['form_id']);
+
+        foreach ($saved_questions as $question) {
+            if ($question['type'] === 'checkbox') {
+                $saved_answers[$question['number']] = array_filter(array_map('trim', explode(',', $question['answer'])));
+            }
+            else {
+                $saved_answers[$question['number']] = $question['answer'];
+            }
+        }
+    }
+
+    $success = NULL;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $answers = $_POST['answers'] ?? [];
@@ -113,104 +128,133 @@ if (!$admin && $cohort && !$existing_form) {
             ];
         }
 
-        // Validate every question.
-        $valid = !empty($questions);
-        $validated_answers = [];
-        $validated_files = [];
+        if (($_POST['action'] ?? '') === 'save') {
+            $success = save_draft_form($_SESSION['_id'], $cycle_id, $form_type, $answers, $files);
 
-        foreach ($questions as $question) {
-            $number = (int) $question['number'];
-            $type = $question['type'];
-
-            if ($type === 'file') {
-
-                if (!isset($files[$number]) ||
-                    $files[$number]['error'] !== UPLOAD_ERR_OK) {
-                    $valid = false;
-                    break;
-                }
-
-                $validated_files[$number] = $files[$number];
-
-            } else if ($type === 'link') {
-                continue;
+            if ($success) {
+                header("Location: CohortForm.php?type=" . urlencode($form_type) . "&saved=1");
+                exit;
             } else {
-
-                $answer = $answers[$number] ?? '';
-
-                if ($type === 'checkbox') {
-
-                    if (!is_array($answer)) {
-                        $valid = false;
-                        break;
-                    }
-
-                    $answer = array_filter(
-                        $answer,
-                        static function ($value) {
-                            return is_string($value)
-                                && trim($value) !== '';
-                        }
-                    );
-
-                    if (empty($answer)) {
-                        $valid = false;
-                        break;
-                    }
-
-                } elseif (!is_string($answer) ||
-                          trim($answer) === '') {
-                    $valid = false;
-                    break;
-                }
-
-                // Verify selected answers.
-                if ($type === 'checkbox' ||
-                    $type === 'multipleChoice' ||
-                    $type === 'onboardingDateTime') {
-
-                    $allowed = [];
-
-                    foreach (getAnswers($number, $form_type) as $option) {
-                        $allowed[] = $option['answer'];
-                    }
-
-                    foreach ((array) $answer as $value) {
-                        if (!in_array($value, $allowed, true)) {
-                            $valid = false;
-                            break 2;
-                        }
-                    }
-                }
-
-                $validated_answers[$number] = $answer;
+                $error = "Unable to save form.";
             }
         }
 
-        if (!$valid) {
-            $error = 'Please complete every question and required file upload.';
-        } else {
+        elseif ($existing_form && $existing_form['submittedDate'] !== null) {
+            $error = "You have already submitted a form for this cycle.";
+        }
+        elseif ($existing_form && $existing_form['submittedDate'] === null) {
 
-            $form_id = bin2hex(random_bytes(16));
-
-            $success = submit_cohort_form(
-                $form_id,
-                $person_id,
-                $cycle_id,
-                $form_type,
-                $validated_answers,
-                $validated_files
-            );
-
-            if ($success) {
-                header(
-                    'Location: CohortForm.php?type=' .
-                    urlencode($form_type)
-                );
+            if (save_draft_form($_SESSION['_id'], $cycle_id, $form_type, $answers, $files) && submit_saved_form($existing_form['form_id'])) 
+            {
+                header("Location: CohortForm.php?type=" . urlencode($form_type) . "&submitted=1");
                 exit;
+            } 
+            else {
+                $error = "Unable to submit ". urlencode($form_type) ." form.";
+            }
+        }
+
+        else {
+
+            // Validate every question.
+            $valid = !empty($questions);
+            $validated_answers = [];
+            $validated_files = [];
+
+            foreach ($questions as $question) {
+                $number = (int) $question['number'];
+                $type = $question['type'];
+
+                if ($type === 'file') {
+
+                    if (!isset($files[$number]) ||
+                        $files[$number]['error'] !== UPLOAD_ERR_OK) {
+                        $valid = false;
+                        break;
+                    }
+
+                    $validated_files[$number] = $files[$number];
+
+                } else if ($type === 'link') {
+                    continue;
+                } else {
+
+                    $answer = $answers[$number] ?? '';
+
+                    if ($type === 'checkbox') {
+
+                        if (!is_array($answer)) {
+                            $valid = false;
+                            break;
+                        }
+
+                        $answer = array_filter(
+                            $answer,
+                            static function ($value) {
+                                return is_string($value)
+                                    && trim($value) !== '';
+                            }
+                        );
+
+                        if (empty($answer)) {
+                            $valid = false;
+                            break;
+                        }
+
+                    } elseif (!is_string($answer) ||
+                            trim($answer) === '') {
+                        $valid = false;
+                        break;
+                    }
+
+                    // Verify selected answers.
+                    if ($type === 'checkbox' ||
+                        $type === 'multipleChoice' ||
+                        $type === 'onboardingDateTime') {
+
+                        $allowed = [];
+
+                        foreach (getAnswers($number, $form_type) as $option) {
+                            $allowed[] = $option['answer'];
+                        }
+
+                        foreach ((array) $answer as $value) {
+                            if (!in_array($value, $allowed, true)) {
+                                $valid = false;
+                                break 2;
+                            }
+                        }
+                    }
+
+                    $validated_answers[$number] = $answer;
+                }
             }
 
-            $error = 'Unable to submit form.';
+            if (!$valid) {
+                $error = 'Please complete every question and required file upload.';
+            } else {
+
+                $form_id = bin2hex(random_bytes(16));
+
+                $success = submit_cohort_form(
+                    $form_id,
+                    $person_id,
+                    $cycle_id,
+                    $form_type,
+                    $validated_answers,
+                    $validated_files
+                );
+
+                if ($success) {
+                    header(
+                        'Location: CohortForm.php?type=' .
+                        urlencode($form_type)
+                    );
+                    exit;
+                }
+
+                $error = 'Unable to submit form.';
+            }
         }
     }
 }
@@ -289,9 +333,9 @@ if (!$admin && $cohort && !$existing_form) {
 
                     <p>This form has not been submitted.</p>
 
-                <?php endif; ?>
+            <?php endif; ?>
 
-            <?php elseif ($existing_form): ?>
+            <?php elseif ($existing_form && $existing_form['submittedDate'] !== null): ?>
 
                 <h2 style="text-align:center;">
                     <?= cohort_escape($title) ?> Status
@@ -323,7 +367,7 @@ if (!$admin && $cohort && !$existing_form) {
                                 id="question_<?= $number ?>"
                                 name="answers[<?= $number ?>]"
                                 rows="4"
-                                required><?= cohort_escape($answers[$number] ?? '') ?></textarea>
+                                required><?= cohort_escape($saved_answers[$question['number']] ?? '') ?></textarea>
 
                         <?php elseif ($question['type'] === 'checkbox'): ?>
 
@@ -343,7 +387,7 @@ if (!$admin && $cohort && !$existing_form) {
                                            id="question_<?= $number ?>_<?= md5($value) ?>"
                                            name="answers[<?= $number ?>][]"
                                            value="<?= cohort_escape($value) ?>"
-                                           <?= in_array($value, (array) ($answers[$number] ?? []), true) ? 'checked' : '' ?>>
+                                           <?= in_array($value, (array) ($saved_answers[$number] ?? []), true) ? 'checked' : '' ?>>
 
                                     <label class="checkbox-label" style="padding: 0.1rem;"
                                            for="question_<?= $number ?>_<?= md5($value) ?>">
@@ -371,7 +415,7 @@ if (!$admin && $cohort && !$existing_form) {
 
                                     <option
                                         value="<?= cohort_escape($option['answer']) ?>"
-                                        <?= ($answers[$number] ?? '') === $option['answer'] ? 'selected' : '' ?>>
+                                        <?= ($saved_answers[$number] ?? '') === $option['answer'] ? 'selected' : '' ?>>
 
                                         <?= cohort_escape($option['answer']) ?>
 
@@ -407,7 +451,7 @@ if (!$admin && $cohort && !$existing_form) {
                             <input type="<?= cohort_escape($type) ?>"
                                    id="question_<?= $number ?>"
                                    name="answers[<?= $number ?>]"
-                                   value="<?= cohort_escape($answers[$number] ?? '') ?>"
+                                   value="<?= cohort_escape($saved_answers[$number] ?? '') ?>"
                                    required>
 
                         <?php endif; ?>
@@ -415,12 +459,31 @@ if (!$admin && $cohort && !$existing_form) {
                         <br><br>
 
                     <?php endforeach; ?>
-
-                    <button class="application_buttons" type="submit">
-                        Submit <?= cohort_escape($title) ?> Form
+                    <button class="application_buttons" type="submit" name="action" value="save" formnovalidate
+                        <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
+                            style="background-color: grey; color: white;"
+                        <?php endif; ?>>
+                        Save <?= cohort_escape($title) ?> Form
                     </button>
 
+                    <button class="application_buttons" type="submit" name="action" value="submit">
+                        Submit <?= cohort_escape($title) ?> Form
+                    </button>
                 </form>
+                <script>
+                    const form = document.querySelector('form[method="POST"]');
+                    const saveButton = form.querySelector('button[value="save"]');
+
+                    form.addEventListener('input', function () {
+                        saveButton.style.backgroundColor = '';
+                        saveButton.style.color = '';
+                    });
+
+                    form.addEventListener('change', function () {
+                        saveButton.style.backgroundColor = '';
+                        saveButton.style.color = '';
+                    });
+                </script>
 
             <?php endif; ?>
 

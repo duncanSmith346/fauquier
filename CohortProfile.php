@@ -80,7 +80,7 @@ $scholarship = get_applicant_scholarship($application['id'], $cycle_id);
                 </p>
                 <p>
                     Commitment:
-                    <?php if ($commitment): ?>
+                    <?php if ($commitment && $commitment['submittedDate'] !== NULL): ?>
                         <a href="Commitment.php?id=<?= urlencode($commitment['commitment_id']) ?>">
                             View Commitment
                         </a>
@@ -107,7 +107,7 @@ $scholarship = get_applicant_scholarship($application['id'], $cycle_id);
                 <p>
                     <?= htmlspecialchars($label) ?>:
 
-                    <?php if ($form): ?>
+                    <?php if ($form && $form['submittedDate'] !== NULL): ?>
 
                         <a href="CohortForm.php?type=<?= urlencode($form_type) ?>&id=<?= urlencode($person_id) ?>">
                             Finished

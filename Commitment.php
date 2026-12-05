@@ -100,9 +100,7 @@ if ($cohort && !$admin) {
             }
         }
 
-        if (($_POST['action'] ?? '') === 'save') {
-        // Save was already handled above.
-        } elseif ($existing_commitment && $existing_commitment['submittedDate'] !== null) {
+        elseif ($existing_commitment && $existing_commitment['submittedDate'] !== null) {
             $error = "You have already submitted an commitment form for this cycle.";
         }
         elseif ($existing_commitment && $existing_commitment['submittedDate'] === null) {
@@ -259,9 +257,8 @@ if ($admin) {
                             <textarea 
                                 id="question_<?= $number ?>" 
                                 name="answers[<?= $number ?>]" 
-                                rows="4" required>
-                                <?= commitment_escape($saved_answers[$question['number']] ?? '') ?>
-                            </textarea>
+                                rows="4" required><?= commitment_escape($saved_answers[$question['number']] ?? '')
+                                ?></textarea>
                         
                         <?php elseif ($question['type'] === 'checkbox'): ?>
                         <?php $options = getAnswers($number, 'samplecommitment'); ?>
