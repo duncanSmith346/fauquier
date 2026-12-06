@@ -207,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         // Verify selected answers.
                         if ($type === 'checkbox' ||
                             $type === 'multipleChoice' ||
-                            $type === 'onboardingDateTime') {
+                            $type === 'disappearingMultipleChoice') {
 
                             $allowed = [];
 
@@ -322,7 +322,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <input type="checkbox" id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>][]" value="<?php echo $an['answer'];?>"
                                 <?php echo in_array($an['answer'], explode(', ', $saved_answers[$question['number']] ?? '')) ? 'checked' : ''; ?>><?php echo $an['answer'];?>
                             <?php endforeach; ?>
-                        <?php elseif($question['type'] === 'multipleChoice'):
+                        <?php elseif($question['type'] === 'multipleChoice' ||
+                                     $question['type'] === 'disappearingMultipleChoice'):
                             $ans = getAnswers($question['number'],'samplescholarshi'); ?>
                             <Select id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>]">
                                 <?php foreach($ans as $an): ?>

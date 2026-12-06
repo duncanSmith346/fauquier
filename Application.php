@@ -428,7 +428,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <?php echo htmlspecialchars($an['answer']); ?>
 
                             <?php endforeach; ?>
-                        <?php elseif($question['type'] === 'multipleChoice'):
+                        <?php elseif($question['type'] === 'multipleChoice' ||
+                                     $question['type'] === 'disappearingMultipleChoice'):
                             $ans = getAnswers($question['number'],'sampleapplicatio'); ?>
                             <Select id="question_<?php echo $question['number']; ?>" name="answers[<?php echo $question['number']; ?>]">
                                 <?php foreach($ans as $an): ?>

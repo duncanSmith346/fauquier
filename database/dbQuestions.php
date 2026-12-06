@@ -234,9 +234,8 @@ function removeAnswer($question, $answer, $form) {
     return $success;
 }
 
-// deletes the question anaswer for onboarding appointments upon submition
-function claimOnboardingTime($con, $question, $answer) {
-    $form = 'sampleonboardingappointment';
+// Removes a disappearing multiple-choice option upon submission.
+function claimDisappearingChoice($con, $question, $answer, $form) {
 
     $sql = "DELETE FROM dbAnswers
             WHERE number = ?

@@ -222,8 +222,7 @@ if (!$admin && $cohort) {
                     // Verify selected answers.
                     if ($type === 'checkbox' ||
                         $type === 'multipleChoice' ||
-                        $type === 'onboardingDateTime') {
-
+                        $type === 'disappearingMultipleChoice') {
                         $allowed = [];
 
                         foreach (getAnswers($number, $form_type) as $option) {
@@ -412,7 +411,7 @@ if (!$admin && $cohort) {
 
                             <?php elseif (
                                  $question['type'] === 'multipleChoice' ||
-                                 $question['type'] === 'onboardingDateTime'
+                                 $question['type'] === 'disappearingMultipleChoice'
                             ): ?>
 
                             <?php $options = getAnswers($number, $form_type); ?>
@@ -471,7 +470,7 @@ if (!$admin && $cohort) {
                         <br><br>
 
                     <?php endforeach; ?>
-                    <?php if($question['type'] !== 'onboardingDateTime'): ?>
+                    <?php if($question['type'] !== 'disappearingMultipleChoice'): ?>
                         <button class="application_buttons" type="submit" name="action" value="save" formnovalidate
                             <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
                                 style="background-color: grey; color: white;"

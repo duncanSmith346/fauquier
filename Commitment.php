@@ -277,8 +277,8 @@ if ($admin) {
                             </div>
                         <?php endforeach; ?>
                     
-                        <?php elseif ($question['type'] === 'multipleChoice'): ?>
-                        <?php $options = getAnswers($question['number'], 'samplecommitment'); ?>
+                        <?php elseif ($question['type'] === 'multipleChoice' ||
+                                      $question['type'] === 'disappearingMultipleChoice'): ?>                        <?php $options = getAnswers($question['number'], 'samplecommitment'); ?>
                         <select id="question_<?= $question['number'] ?>" name="answers[<?= $question['number'] ?>]" required>
                             <option value="">Select an answer</option>
                             <?php foreach ($options as $option): ?>

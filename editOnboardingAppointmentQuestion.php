@@ -58,14 +58,12 @@
                       //  echo $question['type'];
                         //echo '[' . htmlspecialchars($question['type']) . ']';
                         //echo ' Length: ' . strlen($question['type']);
-                        if ($question['type'] !== 'onboardingDateTime') {
-                            echo "[" . htmlspecialchars($question['type']) . "] Length: " .
+                        if ($question['type'] !== 'disappearingMultipleChoice') {                            echo "[" . htmlspecialchars($question['type']) . "] Length: " .
                                 strlen($question['question']);
                         }
-                        if ($question['type'] === "multipleChoice" || 
-                            $question['type'] === "checkbox"||
-                            $question['type'] === "onboardingDateTime"
-                            ):
+                        if ($question['type'] === "multipleChoice" ||
+                            $question['type'] === "checkbox" ||
+                            $question['type'] === "disappearingMultipleChoice" ||                            $question['type'] === "link"):
                         ?>
                         <p>Possible answers include:</p>
                         <ul>

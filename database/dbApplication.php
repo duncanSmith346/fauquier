@@ -462,7 +462,8 @@ function submit_application_with_answers($id, $applicant_id, $cycle_id, $answers
                 throw new Exception(mysqli_stmt_error($stmt));
             }
         }
-
+        
+        claimSavedDisappearingChoices($con, $id, 'sampleapplicatio');
         save_uploaded_files($con, $id, $files, $new_files, $old_files, 'sampleapplicatio');
 
         mysqli_stmt_close($stmt);
@@ -534,6 +535,7 @@ function submit_Scholarship_with_answers($scholarship_id, $application_id, $cycl
                 throw new Exception(mysqli_stmt_error($stmt));
             }
         }
+        claimSavedDisappearingChoices($con, $scholarship_id, 'samplescholarshi');
 
         save_uploaded_files($con, $scholarship_id, $files, $new_files, $old_files, 'samplescholarshi');
 
@@ -904,39 +906,82 @@ function save_draft_scholarship($application_id, $cycle_id, $answers, $files) {
 function submit_saved_draft($application_id) {
     $con = connect();
 
-    $sql = "UPDATE dbApplication
-            SET submittedAt = CURRENT_DATE
-            WHERE id = ?
-            AND submittedAt IS NULL";
+    try {
+        mysqli_begin_transaction($con);
 
-    $stmt = mysqli_prepare($con, $sql);
-    mysqli_stmt_bind_param($stmt, "s", $application_id);
+        $sql = "UPDATE dbApplication
+                SET submittedAt = CURRENT_DATE
+                WHERE id = ?
+                AND submittedAt IS NULL";
 
-    $success = mysqli_stmt_execute($stmt);
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $application_id);
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($con);
+        if (!mysqli_stmt_execute($stmt) ||
+            mysqli_stmt_affected_rows($stmt) !== 1) {
+            throw new Exception("Application submission failed.");
+        }
 
-    return $success;
+        mysqli_stmt_close($stmt);
+
+        claimSavedDisappearingChoices(
+            $con, $application_id, 'sampleapplicatio'
+        );
+
+        mysqli_commit($con);
+
+        return true;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        error_log("Application submission failed: " . $e->getMessage());
+
+        return false;
+
+    } finally {
+        mysqli_close($con);
+    }
 }
+
 // Mark an existing saved scholarship as submitted
 function submit_saved_scholarship($scholarship_id) {
     $con = connect();
 
-    $sql = "UPDATE dbScholarships
-            SET submittedDate = CURRENT_DATE
-            WHERE scholarship_id = ?
-            AND submittedDate IS NULL";
+    try {
+        mysqli_begin_transaction($con);
 
-    $stmt = mysqli_prepare($con, $sql);
-    mysqli_stmt_bind_param($stmt, "s", $scholarship_id);
+        $sql = "UPDATE dbScholarships
+                SET submittedDate = CURRENT_DATE
+                WHERE scholarship_id = ?
+                AND submittedDate IS NULL";
 
-    $success = mysqli_stmt_execute($stmt);
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $scholarship_id);
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($con);
+        if (!mysqli_stmt_execute($stmt) ||
+            mysqli_stmt_affected_rows($stmt) !== 1) {
+            throw new Exception("Scholarship submission failed.");
+        }
 
-    return $success;
+        mysqli_stmt_close($stmt);
+
+        claimSavedDisappearingChoices(
+            $con, $scholarship_id, 'samplescholarshi'
+        );
+
+        mysqli_commit($con);
+
+        return true;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        error_log("Scholarship submission failed: " . $e->getMessage());
+
+        return false;
+
+    } finally {
+        mysqli_close($con);
+    }
 }
 
 function update_application_payment($application_id, $status) {
@@ -1286,6 +1331,7 @@ function submit_commitment_with_answers($commitment_id, $person_id, $cycle_id, $
             mysqli_stmt_close($stmt);
         }
 
+        claimSavedDisappearingChoices($con, $commitment_id, 'samplecommitment');
         save_uploaded_files($con, $commitment_id, $files, $new_files, $old_files, 'samplecommitment');
 
         mysqli_commit($con);
@@ -1480,23 +1526,46 @@ function save_draft_commitment($person_id, $cycle_id, $answers, $files) {
         return false;
     }
 }
+
 function submit_saved_commitment($commitment_id) {
     $con = connect();
 
-    $sql = "UPDATE dbCommitment
-            SET submittedDate = CURRENT_DATE, commitmentStatus = 'submitted'
-            WHERE commitment_id = ?
-            AND submittedDate IS NULL";
+    try {
+        mysqli_begin_transaction($con);
 
-    $stmt = mysqli_prepare($con, $sql);
-    mysqli_stmt_bind_param($stmt, "s", $commitment_id);
+        $sql = "UPDATE dbCommitment
+                SET submittedDate = CURRENT_DATE,
+                    commitmentStatus = 'submitted'
+                WHERE commitment_id = ?
+                AND submittedDate IS NULL";
 
-    $success = mysqli_stmt_execute($stmt);
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $commitment_id);
 
-    mysqli_stmt_close($stmt);
-    mysqli_close($con);
+        if (!mysqli_stmt_execute($stmt) ||
+            mysqli_stmt_affected_rows($stmt) !== 1) {
+            throw new Exception("Commitment submission failed.");
+        }
 
-    return $success;
+        mysqli_stmt_close($stmt);
+
+        claimSavedDisappearingChoices(
+            $con, $commitment_id, 'samplecommitment'
+        );
+
+        mysqli_commit($con);
+
+        return true;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        error_log("Commitment submission failed: " . $e->getMessage());
+
+        return false;
+
+    } finally {
+        mysqli_close($con);
+    }
 }
 
 // Validates and stores one upload. Returns the stored filename, or null if no file was chosen.
@@ -1664,7 +1733,7 @@ function submit_cohort_form($form_id, $person_id, $cycle_id,
         mysqli_stmt_close($stmt);
 
         // Track how many appointment times are selected.
-        $appointmentCount = 0;
+      //  $appointmentCount = 0;
 
         // Save each answer.
         foreach ($answers as $number => $answer) {
@@ -1687,24 +1756,21 @@ function submit_cohort_form($form_id, $person_id, $cycle_id,
                 throw new Exception("Question not found.");
             }
 
-            if (
-                $form_type === 'sampleonboardingappointment' &&
-                $question['type'] === 'onboardingDateTime'
-                ) 
-            {
+           /*
+            if ($question['type'] === 'disappearingMultipleChoice') {
                 if ($answer === '') {
-                    throw new Exception("Please select an appointment time.");
+                    throw new Exception("Please select an available choice.");
                 }
 
-               // require_once('dbQuestions.php');
-
-                if (!claimOnboardingTime($con, $number, $answer)) {
+                if (!claimDisappearingChoice($con, $number, $answer, $form_type)) {
                     throw new Exception(
-                        "That appointment time is no longer available."
+                        "That choice is no longer available."
                     );
                 }
-                $appointmentCount++;
+
+                //$appointmentCount++;
             }
+            */
 
             if ($question['type'] === 'file') {
                 continue;
@@ -1733,12 +1799,14 @@ function submit_cohort_form($form_id, $person_id, $cycle_id,
         }
 
         // Onboarding forms must reserve exactly one appointment.
-        if ($form_type === 'sampleonboardingappointment' && $appointmentCount !== 1) 
-        {
-            throw new Exception(
-               "You must select exactly one onboarding appointment."
-            );
-        }
+       // if ($form_type === 'sampleonboardingappointment' && $appointmentCount !== 1) 
+       // {
+       //     throw new Exception(
+       //        "You must select exactly one onboarding appointment."
+       //     );
+       // }
+
+        claimSavedDisappearingChoices($con, $form_id, $form_type);
 
         // Save uploaded files.
         save_uploaded_files(
@@ -1858,7 +1926,7 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
         }
         
         // Track how many appointment times are selected.
-        $appointmentCount = 0;
+       // $appointmentCount = 0;
 
         // Save every answer, including empty answers
         foreach ($answers as $number => $answer) {
@@ -1880,6 +1948,7 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
                 throw new Exception("Question not found: " . $number);
             }
 
+            /*
             if ($form_type === 'sampleonboardingappointment' && $question['type'] === 'onboardingDateTime') 
             {
                 if ($answer === '') {
@@ -1895,6 +1964,7 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
                 }
                 $appointmentCount++;
             }
+            */
 
             if ($question['type'] === 'file') continue;
             // Check whether this answer already exists
@@ -1950,6 +2020,7 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
 
             mysqli_stmt_close($stmt);
         }
+        /*
         // Onboarding forms must reserve exactly one appointment.
         if ($form_type === 'sampleonboardingappointment' && $appointmentCount !== 1) 
         {
@@ -1957,7 +2028,7 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
                "You must select exactly one onboarding appointment."
             );
         }
-        
+        */
         save_uploaded_files($con, $form_id, $files, $new_files, $old_files, $form_type);
 
         // Commit all changes together
@@ -1976,45 +2047,102 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
         return false;
     }
 }
-function submit_saved_form($form_id) {
-    $con = connect();
 
-    $sql = "UPDATE dbCohortForms
-            SET submittedDate = CURRENT_DATE
-            WHERE form_id = ?
-            AND submittedDate IS NULL";
+function claimSavedDisappearingChoices($con, $id, $form_type) {
+    require_once(__DIR__ . '/dbQuestions.php');
 
-    $stmt = mysqli_prepare($con, $sql);
-    mysqli_stmt_bind_param($stmt, "s", $form_id);
-
-    $success = mysqli_stmt_execute($stmt);
-
-    mysqli_stmt_close($stmt);
-    mysqli_close($con);
-
-    return $success;
-}
-
-function get_cohort_cycle_id($person_id) {
-    $con = connect();
-
-    $sql = "SELECT Cycle_id
-            FROM dbCohort
-            WHERE person_id = ?
-            ORDER BY dateAccepted DESC, id DESC
-            LIMIT 1";
+    $sql = "SELECT q.number, a.answer
+            FROM dbQuestions q
+            LEFT JOIN dbQuestions a
+                ON a.number = q.number
+                AND a.application_id = ?
+            WHERE q.application_id = ?
+            AND q.type = 'disappearingMultipleChoice'";
 
     $stmt = mysqli_prepare($con, $sql);
-    mysqli_stmt_bind_param($stmt, 's', $person_id);
+    mysqli_stmt_bind_param($stmt, "ss", $id, $form_type);
     mysqli_stmt_execute($stmt);
 
-    $result = mysqli_stmt_get_result($stmt);
-    $cohort = mysqli_fetch_assoc($result);
+    $answers = mysqli_fetch_all(
+        mysqli_stmt_get_result($stmt),
+        MYSQLI_ASSOC
+    );
 
     mysqli_stmt_close($stmt);
-    mysqli_close($con);
 
-    return $cohort['Cycle_id'] ?? null;
+    foreach ($answers as $answer) {
+        if (trim((string) $answer['answer']) === '') {
+            throw new Exception("Please select an available choice.");
+        }
+
+        if (!claimDisappearingChoice(
+            $con,
+            $answer['number'],
+            $answer['answer'],
+            $form_type
+        )) {
+            throw new Exception("That choice is no longer available.");
+        }
+    }
+}
+
+function submit_saved_form($form_id) {
+    require_once(__DIR__ . '/dbQuestions.php');
+
+    $con = connect();
+
+    try {
+        mysqli_begin_transaction($con);
+
+        // Retrieve and lock the saved form.
+        $sql = "SELECT form_type FROM dbCohortForms
+                WHERE form_id = ?
+                AND submittedDate IS NULL
+                FOR UPDATE";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $form_id);
+        mysqli_stmt_execute($stmt);
+
+        $form = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+        mysqli_stmt_close($stmt);
+
+        if (!$form) {
+            throw new Exception("No unsubmitted form found.");
+        }
+
+        $form_type = $form['form_type'];
+
+        claimSavedDisappearingChoices($con, $form_id, $form_type);
+
+        // Mark the form as submitted.
+        $sql = "UPDATE dbCohortForms
+                SET submittedDate = CURRENT_DATE
+                WHERE form_id = ?
+                AND submittedDate IS NULL";
+
+        $stmt = mysqli_prepare($con, $sql);
+        mysqli_stmt_bind_param($stmt, "s", $form_id);
+
+        if (!mysqli_stmt_execute($stmt) ||
+            mysqli_stmt_affected_rows($stmt) !== 1) {
+            throw new Exception("Form submission failed.");
+        }
+
+        mysqli_stmt_close($stmt);
+        mysqli_commit($con);
+
+        return true;
+
+    } catch (Throwable $e) {
+        mysqli_rollback($con);
+        error_log("Form submission failed: " . $e->getMessage());
+
+        return false;
+
+    } finally {
+        mysqli_close($con);
+    }
 }
 
 function create_onboarding_appointment($cycle_id, $meetingAt) {
@@ -2545,6 +2673,27 @@ function checkYearOverlap($open, $close, $id) {
     mysqli_stmt_close($stmt);
     mysqli_close($con);
     return $result;
+}
+
+function get_cohort_cycle_id($person_id) {
+    $con = connect();
+
+    $sql = "SELECT Cycle_id FROM dbCohort
+            WHERE person_id = ?
+            ORDER BY dateAccepted DESC, id DESC
+            LIMIT 1";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, "s", $person_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $row = mysqli_fetch_assoc($result);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $row['Cycle_id'] ?? null;
 }
 
 function getCurrentCohortYear() {

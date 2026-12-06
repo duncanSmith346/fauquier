@@ -68,7 +68,7 @@
                         <option value='text'>Short Text</option>
                         <option value='textarea'> Long Text</option>
                         <option value='multipleChoice'>Multiple Choice</option>
-                        <option value='onboardingDateTime'>Onboarding Date/Time</option>
+                        <option value='disappearingMultipleChoice'>Disappearing Multiple Choice</option>
                         <option value='date'>Date</option>
                         <option value='checkbox'>Checkbox</option>
                         <option value='email'>Email</option>

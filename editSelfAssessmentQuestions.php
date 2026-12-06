@@ -55,7 +55,10 @@
                         echo $question['question'];
                         echo " -- ";
                         echo $question['type'];
-                        if ($question['type'] === "multipleChoice" || $question['type'] === "checkbox"):
+                        if ($question['type'] === "multipleChoice" || 
+                            $question['type'] === "checkbox" || 
+                            $question['type'] === "disappearingMultipleChoice" ||
+                            $question['type'] === 'link'):
                         ?>
                         <p>Possible answers include:</p>
                         <ul>
