@@ -60,7 +60,7 @@
                                 echo 'Application Deadline: ' . $year['applicationDeadline'];
                             ?></p>
                             <form action="addCohortYear.php" Method='GET'>
-                                <button class="removeButton" type='submit' name='id' value='<?php echo $year['id']?>'>Update</button>
+                                <button type='submit' name='id' value='<?php echo $year['id']?>'>Update</button>
                             </form>
                         </div>
                     <?php endforeach ?>
