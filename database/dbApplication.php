@@ -652,7 +652,9 @@ function save_draft_application($applicant_id, $cycle_id, $answers, $files) {
 
             // Convert the answer to a string
             if (is_array($answer)) {
-                $answer = implode(", ", $answer);
+                $answer = implode(", ", array_filter($answer, function ($value) {
+                    return is_scalar($value) && trim((string) $value) !== '';
+                }));
             }
 
             $answer = trim((string) $answer);
@@ -812,7 +814,9 @@ function save_draft_scholarship($application_id, $cycle_id, $answers, $files) {
             
             // Convert the answer to a string
             if (is_array($answer)) {
-                $answer = implode(", ", $answer);
+                $answer = implode(", ", array_filter($answer, function ($value) {
+                    return is_scalar($value) && trim((string) $value) !== '';
+                }));
             }
 
             $answer = trim((string) $answer);
@@ -1390,7 +1394,9 @@ function save_draft_commitment($person_id, $cycle_id, $answers, $files) {
 
             // Convert the answer to a string
             if (is_array($answer)) {
-                $answer = implode(", ", $answer);
+                $answer = implode(", ", array_filter($answer, function ($value) {
+                    return is_scalar($value) && trim((string) $value) !== '';
+                }));
             }
 
             $answer = trim((string) $answer);
@@ -1860,7 +1866,9 @@ function save_draft_form($person_id, $cycle_id, $form_type, $answers, $files, $a
 
             // Convert the answer to a string
             if (is_array($answer)) {
-                $answer = implode(", ", $answer);
+                $answer = implode(", ", array_filter($answer, function ($value) {
+                    return is_scalar($value) && trim((string) $value) !== '';
+                }));
             }
 
             $answer = trim((string) $answer);
@@ -1985,6 +1993,28 @@ function submit_saved_form($form_id) {
     mysqli_close($con);
 
     return $success;
+}
+
+function get_cohort_cycle_id($person_id) {
+    $con = connect();
+
+    $sql = "SELECT Cycle_id
+            FROM dbCohort
+            WHERE person_id = ?
+            ORDER BY dateAccepted DESC, id DESC
+            LIMIT 1";
+
+    $stmt = mysqli_prepare($con, $sql);
+    mysqli_stmt_bind_param($stmt, 's', $person_id);
+    mysqli_stmt_execute($stmt);
+
+    $result = mysqli_stmt_get_result($stmt);
+    $cohort = mysqli_fetch_assoc($result);
+
+    mysqli_stmt_close($stmt);
+    mysqli_close($con);
+
+    return $cohort['Cycle_id'] ?? null;
 }
 
 function create_onboarding_appointment($cycle_id, $meetingAt) {

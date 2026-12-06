@@ -62,6 +62,12 @@
                             <form action="manageCommitteeMembers.php" Method='POST'>
                                 <button class="removeButton" type='submit' name='id' value='<?php echo $cm['id']?>'>Remove</button>
                             </form>
+                            <form action="resetPassword.php" method="GET">
+                                <input type="hidden" name="id" value="<?= htmlspecialchars($cm['id']) ?>">
+                                    <button class="application_buttons" type="submit">
+                                        Force Password Change
+                                    </button>
+                            </form>
                         </div>
                     <?php endforeach ?>
                 </div>

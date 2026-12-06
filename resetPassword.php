@@ -76,6 +76,13 @@
                     <input type="submit" value="Reset Password">
                 </form>
             <?php endif ?>
+
+            <p style="text-align:center; margin-top:2rem;">
+                <a href="index.php" class="navigation_button">
+                    Back to Dashboard
+                </a>
+            </p>
+
         </main>
     </body>
 </html>

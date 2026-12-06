@@ -25,7 +25,10 @@ if (!$member) {
     die('Person not found.');
 }
 
-$cycle_id = '2026';
+//$cycle_id = '2026';
+$cycle = getCurrentCohortYear();
+$cycle_id = get_cohort_cycle_id($person_id) ?? ($cycle['id'] ?? null);
+
 $commitment = get_applicant_commitment($person_id, $cycle_id);
 $application = get_applicant_application($person_id, $cycle_id);
 if ($application !== NULL) $scholarship = get_applicant_scholarship($application['id'], $cycle_id);
@@ -54,11 +57,20 @@ else $scholarship = NULL;
             <div style="margin-left: 25rem; margin-bottom: 2rem;">
                 <h2>Profile Information</h2>
 
+                <p>First Name: <?= htmlspecialchars($member->get_first_name()) ?></p>
+                <p>Last Name: <?= htmlspecialchars($member->get_last_name()) ?></p>
                 <p>Role: <?= htmlspecialchars(implode(', ', (array) $member->get_type())) ?></p>
+                <p>Date of Birth: <?= htmlspecialchars($member->get_birthday() ?: 'Not provided') ?></p>
+                <p>Street Address: <?= htmlspecialchars($member->get_address() ?: 'Not provided') ?></p>
+                <p>City: <?= htmlspecialchars($member->get_city() ?: 'Not provided') ?></p>
+                <p>State: <?= htmlspecialchars($member->get_state() ?: 'Not provided') ?></p>
+                <p>ZIP Code: <?= htmlspecialchars($member->get_zip() ?: 'Not provided') ?></p>
+                <p>Email: <?= htmlspecialchars($member->get_email() ?: 'Not provided') ?></p>
                 <p>T-Shirt Size: <?= htmlspecialchars($member->get_shirt_size() ?: 'Not selected') ?></p>
+                <p>Application Submission Date: <?= htmlspecialchars($application['submittedAt'] ?? 'Not submitted') ?></p>
+
                 <br>
                 <h2>Forms</h2>
-
                 <p>
                     Application:
                     <?php if ($application): ?>
@@ -127,6 +139,12 @@ else $scholarship = NULL;
             <form action='export.php' method='POST'>
                 <input type='hidden' name='id' value='<?php echo $person_id; ?>' />
                 <button style="text-align:center;" class="application_buttons" type='submit'>Export Profile</button>
+            </form>
+            <form action="resetPassword.php" method="GET">
+                <input type="hidden" name="id" value="<?= htmlspecialchars($person_id) ?>">
+                <button style="text-align:center;" class="application_buttons" type="submit">
+                    Force Password Change
+                </button>
             </form>
         </main>
     </body>

@@ -52,7 +52,7 @@ if (!is_string($form_type) || !isset($form_types[$form_type])) {
 }
 
 $title = $form_types[$form_type];
-$cycle_id = '2026';
+//$cycle_id = '2026';
 $error = null;
 $answers = [];
 $questions = [];
@@ -64,6 +64,18 @@ $person_id = $admin ? ($_GET['id'] ?? '') : $_SESSION['_id'];
 if (!is_string($person_id) || $person_id === '') {
     die('Invalid person ID.');
 }
+
+$cycle_id = get_cohort_cycle_id($person_id);
+
+if ($cycle_id === null) {
+    die('No cohort record found for this person.');
+}
+
+$existing_form = get_cohort_form(
+    $person_id,
+    $cycle_id,
+    $form_type
+);
 
 $existing_form = get_cohort_form(
     $person_id,

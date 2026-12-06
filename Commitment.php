@@ -56,7 +56,7 @@ if (!$admin && !$cohort) {
     exit;
 }
 
-$cycle_id = '2026';
+//$cycle_id = '2026';
 $error = null;
 $existing_commitment = null;
 $answers = [];
@@ -65,6 +65,12 @@ $admin_commitment = null;
 $admin_answers = [];
 
 if ($cohort && !$admin) {
+    $cycle_id = get_cohort_cycle_id($_SESSION['_id']);
+
+    if ($cycle_id === null) {
+        die('No cohort record found for this person.');
+    }
+
     $existing_commitment = get_applicant_commitment($_SESSION['_id'], $cycle_id);
     $questions = getQuestions('samplecommitment');
 
@@ -266,7 +272,7 @@ if ($admin) {
                         <?php foreach ($options as $option): ?>
                             <?php $value = (string) $option['answer']; ?>
                             <div class="checkbox-pair">
-                                <input type="checkbox" id="question_<?= $number ?>_<?= md5($value) ?>" name="answers[<?= $number ?>][]" value="<?= commitment_escape($value) ?>" <?= in_array($value, (array) ($saved_answers[$question['number']] ?? []), true) ? 'checked' : '' ?>>
+                                <input type="checkbox" id="question_<?= $number ?>_<?= md5($value) ?>" name="answers[<?= $number ?>][]" value="<?= commitment_escape($value) ?>" <?= in_array($value, explode(', ', $saved_answers[$question['number']] ?? ''), true) ? 'checked' : '' ?>>
                                 <label class="checkbox-label" for="question_<?= $number ?>_<?= md5($value) ?>"><?= commitment_escape($value) ?></label>
                             </div>
                         <?php endforeach; ?>
