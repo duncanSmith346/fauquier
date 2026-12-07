@@ -297,7 +297,7 @@ if ($admin) {
                         <?php elseif ($question['type'] === 'link'): ?>
                             <?php $ans = getAnswers($question['number'],'samplecommitment'); ?>
                             <?php foreach($ans as $an): ?>
-                                <a href="<?php echo $an['answer']; ?>"><?php echo $an['answer']; ?></a>
+                                <a href="<?php echo $an['answer']; ?>" target="_blank" rel="noopener noreferrer"><?php echo $an['answer']; ?></a>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <?php $type = in_array($question['type'], ['text', 'email', 'tel', 'date', 'number'], true) ? $question['type'] : 'text'; ?>

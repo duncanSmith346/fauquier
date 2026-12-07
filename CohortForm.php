@@ -447,7 +447,7 @@ if (!$admin && $cohort) {
                         <?php elseif ($question['type'] === 'link'): ?>
                             <?php $ans = getAnswers($question['number'], $form_type); ?>
                             <?php foreach($ans as $an): ?>
-                                <a href="<?php echo $an['answer']; ?>"><?php echo $an['answer']; ?></a>
+                                <a href="<?php echo $an['answer']; ?>" target="_blank" rel="noopener noreferrer"><?php echo $an['answer']; ?></a>
                             <?php endforeach; ?>
                         <?php else: ?>
 

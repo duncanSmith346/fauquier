@@ -450,7 +450,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <?php elseif ($question['type'] === 'link'): ?>
                             <?php $ans = getAnswers($question['number'],'sampleapplicatio'); ?>
                             <?php foreach($ans as $an): ?>
-                                <a href="<?php echo $an['answer']; ?>"><?php echo $an['answer']; ?></a>
+                                <a href="<?php echo $an['answer']; ?>" target="_blank" rel="noopener noreferrer"><?php echo $an['answer']; ?></a>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <input type="<?php echo $question['type'];?>" 
